@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Picks day or night before the first paint, so the page never flashes the wrong one.
+      var time = null
+      try {
+        time = localStorage.getItem('time-of-day')
+      } catch {}
+      if (!time) time = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'
+      document.documentElement.dataset.time = time
+    </script>
     <title>kuyrathdaro.vercel.app</title>
   </head>
   <body>

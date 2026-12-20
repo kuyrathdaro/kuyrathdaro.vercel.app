@@ -1,0 +1,10 @@
+{
+  "about": [
+    { "label": "Who lives here", "text": "Placeholder bio. Two or three lines about you." },
+    { "label": "Favorite colors", "text": "Placeholder. The colors you keep coming back to." },
+    { "label": "Artists and references", "text": "Placeholder. People and things that shape your work." }
+  ],
+  "lampTip": { "title": "Daytime", "text": "Placeholder tip. Click the lamp again to switch to night." },
+  "bed": "Placeholder note. A line about sleep, late nights, or whatever belongs here.",
+  "guitar": "Placeholder note. A line about what you play, or are trying to learn."
+}

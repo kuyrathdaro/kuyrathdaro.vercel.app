@@ -1,0 +1,4 @@
+[
+  { "id": "log-2", "date": "Placeholder date", "title": "Placeholder log entry two", "text": "Placeholder text. What changed, what broke, and what you learned." },
+  { "id": "log-1", "date": "Placeholder date", "title": "Placeholder log entry one", "text": "Placeholder text. How the room was started and why." }
+]

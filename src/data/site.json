@@ -1,0 +1,19 @@
+{
+  "title": "Rathdaro’s room",
+  "intro": "Placeholder intro. One or two lines about who lives here and what they make.",
+  "hint": "Pick anything in the room to see what it does.",
+  "greet": "Say hello",
+  "loading": "Setting up the room.",
+  "roomDescription": "A small bedroom. A cream wardrobe stands behind a character in a dark suit, next to a desk with a lamp, a laptop, and a sketchbook under a bookshelf. A guitar and a bed are by the window.",
+  "sections": [
+    { "id": "lamp", "action": "Switch the lamp", "title": "About", "summary": "A short bio, favorite colors, and artists" },
+    { "id": "laptop", "action": "Open the laptop", "title": "Experiments", "summary": "Models, shaders, and character tests" },
+    { "id": "sketchbook", "action": "Look in the sketchbook", "title": "Build log", "summary": "How this room was made" },
+    { "id": "bookshelf", "action": "Pick a book", "title": "Want to read", "summary": "The books on the shelf" },
+    { "id": "currently", "action": "See what is on now", "title": "Currently", "summary": "Reading, listening, and learning" },
+    { "id": "wardrobe", "action": "Open the wardrobe", "title": "Wardrobe", "summary": "What the character wears" },
+    { "id": "guitar", "action": "Look at the guitar", "title": "The guitar", "summary": "What is being practiced" },
+    { "id": "bed", "action": "Check the bed", "title": "The bed", "summary": "A short note about sleep" },
+    { "id": "contact", "action": "Read the card", "title": "Say hi", "summary": "How to get in touch" }
+  ]
+}

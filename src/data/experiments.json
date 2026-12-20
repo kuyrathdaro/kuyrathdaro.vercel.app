@@ -1,0 +1,16 @@
+[
+  {
+    "id": "placeholder-one",
+    "title": "Placeholder experiment one",
+    "kind": "Blender model",
+    "note": "Placeholder text. Say what you tried, what worked, and what you would do differently.",
+    "image": null
+  },
+  {
+    "id": "placeholder-two",
+    "title": "Placeholder experiment two",
+    "kind": "Shader",
+    "note": "Placeholder text. A second entry, so the list can be checked with more than one item.",
+    "image": null
+  }
+]

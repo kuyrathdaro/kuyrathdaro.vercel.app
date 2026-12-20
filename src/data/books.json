@@ -1,0 +1,12 @@
+[
+  { "id": "book-1", "title": "Placeholder book one", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#c23a3c" },
+  { "id": "book-2", "title": "Placeholder book two", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#f3ead9" },
+  { "id": "book-3", "title": "Placeholder book three", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#2c3547" },
+  { "id": "book-4", "title": "Placeholder book four", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#eeb33c" },
+  { "id": "book-5", "title": "Placeholder book five", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#465168" },
+  { "id": "book-6", "title": "Placeholder book six", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#7d3b2a" },
+  { "id": "book-7", "title": "Placeholder book seven", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#5f8f86" },
+  { "id": "book-8", "title": "Placeholder book eight", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#eeb33c" },
+  { "id": "book-9", "title": "Placeholder book nine", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#2c3547" },
+  { "id": "book-10", "title": "Placeholder book ten", "author": "Placeholder author", "reason": "Placeholder reason. Say why this one is on the list.", "link": "https://example.com", "spine": "#c23a3c" }
+]
