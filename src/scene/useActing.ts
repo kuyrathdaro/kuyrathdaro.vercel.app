@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type RefObject } from 'react'
 import {
   AnimationMixer,
+  Euler,
   MathUtils,
   Quaternion,
   SkinnedMesh,
@@ -11,7 +12,7 @@ import {
   type Object3D,
 } from 'three'
 import { objectInReach } from './interact'
-import { OBJECTS, type ObjectId } from './views'
+import { OBJECTS, SEAT, WARDROBE_SPOT, type ObjectId } from './views'
 import type { Walker } from './walker'
 
 type Acting = {
@@ -27,6 +28,10 @@ type Acting = {
   body: RefObject<Object3D | null>
   /** Called when the object in reach changes. */
   onReach: (id: ObjectId | null) => void
+  /** Called when the character arrives at, or leaves, the spot in front of the wardrobe. */
+  onWardrobeSpot: (here: boolean) => void
+  /** Sitting on the desk chair at the laptop. */
+  seated: boolean
 }
 
 const BLEND_SECONDS = 0.25
@@ -43,7 +48,36 @@ const SETTLED = 1e-3
 const THIGH_SWING = MathUtils.degToRad(22)
 const KNEE_BEND = MathUtils.degToRad(30)
 const ARM_SWING = MathUtils.degToRad(14)
-const WALK_BONES = ['thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'upper_arm.L', 'upper_arm.R'] as const
+/** Bones the walk cycle and the poses turn, parents before children. */
+const POSE_BONES = [
+  'spine',
+  'thigh.L',
+  'thigh.R',
+  'shin.L',
+  'shin.R',
+  'upper_arm.L',
+  'upper_arm.R',
+  'forearm.L',
+  'forearm.R',
+] as const
+
+const deg = MathUtils.degToRad
+/**
+ * Sitting at the laptop, as turns in the character's own frame (x to their left, y up, z ahead),
+ * applied from the parent down. Thighs level on the seat, shins down to the floor, a slight lean,
+ * and both hands forward on the keyboard.
+ */
+const SIT_POSE: Record<string, Quaternion> = {
+  spine: new Quaternion().setFromAxisAngle(RIGHT, deg(10)),
+  thighL: new Quaternion().setFromAxisAngle(RIGHT, deg(-82)),
+  thighR: new Quaternion().setFromAxisAngle(RIGHT, deg(-82)),
+  shinL: new Quaternion().setFromAxisAngle(RIGHT, deg(78)),
+  shinR: new Quaternion().setFromAxisAngle(RIGHT, deg(78)),
+  upper_armL: new Quaternion().setFromEuler(new Euler(deg(-38), 0, deg(-14))),
+  upper_armR: new Quaternion().setFromEuler(new Euler(deg(-38), 0, deg(14))),
+  forearmL: new Quaternion().setFromEuler(new Euler(deg(-48), 0, deg(-10))),
+  forearmR: new Quaternion().setFromEuler(new Euler(deg(-48), 0, deg(10))),
+}
 
 /** How far the head turns and dips to face an object, from where the character stands. */
 function lookAngles(id: ObjectId | null, walker: Walker) {
@@ -79,11 +113,11 @@ const axisAngle = (angle: number) => new Quaternion().setFromAxisAngle(RIGHT, an
 export function useActing(
   root: Object3D,
   clips: AnimationClip[],
-  { active, waves, instant, walker, body, onReach }: Acting,
+  { active, waves, instant, walker, body, onReach, onWardrobeSpot, seated }: Acting,
 ) {
   const invalidate = useThree((state) => state.invalidate)
   const rig = useRef<Rig | null>(null)
-  const now = useRef({ waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null })
+  const now = useRef({ sit: 0, waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null, atWardrobe: false })
 
   useEffect(() => {
     const pointClip = clips.find(({ name }) => name === 'point')
@@ -103,7 +137,7 @@ export function useActing(
       object.computeBoundingSphere()
       if (object.boundingSphere) object.boundingSphere.radius *= 1.5
     })
-    const limbs = WALK_BONES.flatMap((name) => {
+    const limbs = POSE_BONES.flatMap((name) => {
       const bone = root.getObjectByName(name.replace('.', ''))
       return bone ? [{ bone, pose: bone.quaternion.clone() }] : []
     })
@@ -117,7 +151,7 @@ export function useActing(
     }
   }, [root, clips, invalidate])
 
-  useEffect(() => invalidate(), [active, instant, invalidate])
+  useEffect(() => invalidate(), [active, instant, seated, invalidate])
 
   useEffect(() => {
     if (waves === 0) return
@@ -140,16 +174,31 @@ export function useActing(
   useFrame((_, delta) => {
     const step = Math.min(delta, 1 / 20)
     const walking = walker.update(step)
+    const current = now.current
+    current.sit = instant ? Number(seated) : MathUtils.damp(current.sit, Number(seated), 5, step)
+    if (Math.abs(current.sit - Number(seated)) < SETTLED) current.sit = Number(seated)
+    const sit = MathUtils.smootherstep(current.sit, 0, 1)
     if (body.current) {
-      body.current.position.set(walker.x, 0, walker.z)
-      body.current.rotation.set(0, walker.heading, 0)
+      // Seated, the body moves from where the walker stands onto the chair and drops.
+      const heading = walker.heading + MathUtils.euclideanModulo(SEAT.facing - walker.heading + Math.PI, 2 * Math.PI) - Math.PI
+      body.current.position.set(
+        MathUtils.lerp(walker.x, SEAT.x, sit),
+        -SEAT.drop * sit,
+        MathUtils.lerp(walker.z, SEAT.z, sit),
+      )
+      body.current.rotation.set(0, MathUtils.lerp(walker.heading, heading, sit), 0)
     }
 
-    const current = now.current
     const reach = objectInReach(walker)
     if (reach !== current.reach) {
       current.reach = reach
       onReach(reach)
+    }
+    const atWardrobe =
+      walker.standing && Math.hypot(walker.x - WARDROBE_SPOT.x, walker.z - WARDROBE_SPOT.z) < 0.06
+    if (atWardrobe !== current.atWardrobe) {
+      current.atWardrobe = atWardrobe
+      onWardrobeSpot(atWardrobe)
     }
 
     if (!rig.current) {
@@ -164,7 +213,7 @@ export function useActing(
       if (current.waveTime >= waveLength) current.waving = false
     }
     // Someone who waves looks at the visitor; someone walking looks where they go.
-    const look = lookAngles(current.waving || walking ? null : active, walker)
+    const look = lookAngles(current.waving || walking || sit > 0 ? null : active, walker)
     if (instant) {
       current.turn = look.turn
       current.nod = look.nod
@@ -174,6 +223,7 @@ export function useActing(
     }
     const settled =
       !walking &&
+      current.sit === Number(seated) &&
       !(current.waving && !instant) &&
       Math.abs(current.turn - look.turn) + Math.abs(current.nod - look.nod) < SETTLED
 
@@ -213,6 +263,21 @@ export function useActing(
         const offset = offsets[bone.name]
         if (offset) bone.quaternion.multiply(axisAngle(offset))
       }
+    }
+
+    // Pose: turns in the character's own frame, from the parent down, so each child follows.
+    if (sit > 0 && body.current) {
+      const frame = body.current.getWorldQuaternion(new Quaternion())
+      const unframe = frame.clone().invert()
+      for (const { bone } of limbs) {
+        const target = SIT_POSE[bone.name]
+        if (!target || !bone.parent) continue
+        const turn = new Quaternion().slerp(target, sit).premultiply(frame).multiply(unframe)
+        const parent = bone.parent.getWorldQuaternion(new Quaternion())
+        bone.quaternion.premultiply(parent).premultiply(turn).premultiply(parent.invert())
+      }
+      // Seated, the head looks down at the laptop screen.
+      if (seated) current.nod = MathUtils.degToRad(14) * sit
     }
 
     if (head.parent) {

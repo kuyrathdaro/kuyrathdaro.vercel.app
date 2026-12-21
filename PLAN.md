@@ -196,6 +196,7 @@ Before each action can be built:
 
 Opening the wardrobe:
 - Since 2026-12-21, clicking the wardrobe opens the doors wide (75 degrees over 1.1 seconds), with the character still in place. The open right door clears the character by about 7 cm. The wardrobe action will add the character walking up and opening them.
+- Since 2026-12-22, E at the wardrobe follows this order: the character walks to the middle of the wardrobe (`WARDROBE_SPOT` in `src/scene/views.ts`, x -1.5, z -0.8) facing it; the doors open only once it arrives (1.1 seconds); then it turns to face the camera for the dressing room. Under reduced motion or still mode, it cuts to the spot and the doors appear open at once. No hand animation on the handles yet.
 - Once built, the character opens both doors to about 75 degrees, over at least 0.8 seconds. Under reduced motion or still mode, the doors appear open at once.
 - The doors stay open while the dressing room is open, and close on Wear, Back, or Escape (later, also when the character steps away).
 

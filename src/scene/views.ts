@@ -77,12 +77,12 @@ export const OBJECTS = {
     mesh: 'bed',
     brightness: 1.15,
   },
-  // Frames the character head to toe in front of the open wardrobe, 1.7 m away, like a game
-  // dressing room.
+  // Frames the character head to toe in front of the open wardrobe (WARDROBE_SPOT), 1.7 m away,
+  // like a game dressing room.
   wardrobe: {
     position: [-1.52, 1.0, -1.52],
     size: [0.9, 2.0, 0.6],
-    view: [-0.95, 1.45, 0.9],
+    view: [-1.45, 1.45, 0.9],
     mesh: 'wardrobe',
     brightness: 1.1,
   },
@@ -107,6 +107,33 @@ export const CHARACTER = {
   facing: 0.3,
   /** Center and size of the space the character fills, so clicks do not pass through. */
   blocker: { position: [0, 0.86, 0] as Vec3, size: [0.48, 1.7, 0.16] as Vec3 },
+}
+
+/**
+ * Where the character stands to use the wardrobe: centered in front of it, between the open
+ * doors (each door tip stops about 0.3 m to the side). The character walks here facing the
+ * wardrobe, the doors open, then the character turns to the camera to show the outfit.
+ */
+export const WARDROBE_SPOT = {
+  x: -1.5,
+  z: -0.8,
+  /** Facing the wardrobe doors. */
+  facingWardrobe: Math.PI,
+  /** Facing the dressing room camera. */
+  facingCamera: 0,
+}
+
+/**
+ * Sitting on the desk chair at the laptop (chair from build_room.py: center x -0.24, z -0.86,
+ * seat top 0.47 m, turned 16 degrees). The hips sit a little behind the seat center, facing the
+ * desk, and the whole body drops so the thighs rest on the seat.
+ */
+export const SEAT = {
+  x: -0.248,
+  z: -0.831,
+  facing: Math.PI - MathUtils.degToRad(16),
+  /** How far the body drops from standing, in meters (hip joint 0.74 m, seated 0.54 m). */
+  drop: 0.2,
 }
 
 /**

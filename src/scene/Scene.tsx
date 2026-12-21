@@ -7,9 +7,9 @@ import { CameraRig } from './CameraRig'
 import { Character } from './Character'
 import { headingToward } from './interact'
 import { NightFade } from './NightFade'
-import { Room } from './Room'
+import { DOOR_SECONDS, Room } from './Room'
 import { useOnScreen } from './useOnScreen'
-import { CAMERA_FOV, CAMERA_PITCH, CHARACTER, OVERVIEW, type ObjectId, type ViewName } from './views'
+import { CAMERA_FOV, CAMERA_PITCH, CHARACTER, OVERVIEW, WARDROBE_SPOT, type ObjectId, type ViewName } from './views'
 import { Walker, type Direction } from './walker'
 
 type Props = {
@@ -110,14 +110,30 @@ export default function Scene({
     [walker, instant, onUse],
   )
 
-  // The dressing room frames the spot in front of the wardrobe, so the character goes there.
+  // The wardrobe, like a game: the character walks to the middle of it facing the doors, the
+  // doors open once they are there, then the character turns to the camera to show the outfit.
+  const [atWardrobe, setAtWardrobe] = useState(false)
+  const doorsOpen = active === 'wardrobe' && atWardrobe
   useEffect(() => {
     if (active !== 'wardrobe') return
-    const home = { x: CHARACTER.position[0], z: CHARACTER.position[2] }
-    if (instant) walker.cutTo(home, CHARACTER.facing)
-    else walker.walkTo(home, CHARACTER.facing)
+    const spot = { x: WARDROBE_SPOT.x, z: WARDROBE_SPOT.z }
+    if (instant) walker.cutTo(spot, WARDROBE_SPOT.facingWardrobe)
+    else walker.walkTo(spot, WARDROBE_SPOT.facingWardrobe)
     invalidateRef.current()
   }, [active, instant, walker])
+  useEffect(() => {
+    if (!doorsOpen) return
+    const turn = () => {
+      walker.face(WARDROBE_SPOT.facingCamera, instant)
+      invalidateRef.current()
+    }
+    if (instant) {
+      turn()
+      return
+    }
+    const timer = setTimeout(turn, DOOR_SECONDS * 1000)
+    return () => clearTimeout(timer)
+  }, [doorsOpen, instant, walker])
 
   // The key handler reads these, so it stays put (and keeps held keys) while they change.
   const latest = useRef({ use, reach, onWalk, instant })
@@ -221,7 +237,7 @@ export default function Scene({
         />
         <NightFade night={night} instant={instant} />
         <Suspense fallback={null}>
-          <Room url={models.room} hovered={reach} wardrobeOpen={active === 'wardrobe'} instant={instant} />
+          <Room url={models.room} hovered={reach} wardrobeOpen={doorsOpen} instant={instant} />
           <Character
             url={models.character}
             active={active}
@@ -230,6 +246,7 @@ export default function Scene({
             waves={waves}
             walker={walker}
             onReach={setReach}
+            onWardrobeSpot={setAtWardrobe}
           />
           <Books />
           {/* Never drawn. The floor, for taps on a touch screen. */}

@@ -28,6 +28,7 @@ type Props = {
   /** Where the character stands and walks. */
   walker: Walker
   onReach: (id: ObjectId | null) => void
+  onWardrobeSpot: (here: boolean) => void
 }
 
 /** A soft dark disc under the feet, dense in the middle and clear at the rim. */
@@ -51,11 +52,11 @@ function makeShadowMaterial() {
  * Stands still until the visitor does something: walks with the keys or a tap, looks at what
  * it uses, waves, and changes outfit in the wardrobe.
  */
-export function Character({ url, active, outfit, instant, waves, walker, onReach }: Props) {
+export function Character({ url, active, outfit, instant, waves, walker, onReach, onWardrobeSpot }: Props) {
   const { scene, animations } = useGLTF(url, DRACO_PATH)
   const invalidate = useThree((state) => state.invalidate)
   const body = useRef<Group>(null)
-  useActing(scene, animations, { active, waves, instant, walker, body, onReach })
+  useActing(scene, animations, { active, waves, instant, walker, body, onReach, onWardrobeSpot })
   useOutfitFade(scene, outfit, instant)
   const shadow = useMemo(() => makeContactShadow(), [])
   const shadowMaterial = useMemo(() => makeShadowMaterial(), [])

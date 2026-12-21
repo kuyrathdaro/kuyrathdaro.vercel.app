@@ -41,6 +41,11 @@ export class Walker {
     this.heading = heading
   }
 
+  /** Standing on one spot: not walking and not about to (turning in place still counts). */
+  get standing() {
+    return this.speed < 1e-3 && this.path.length === 0 && this.keys.x === 0 && this.keys.z === 0
+  }
+
   get moving() {
     const turning = this.arriveFacing !== null && this.path.length === 0
     return this.speed > 1e-3 || this.path.length > 0 || this.keys.x !== 0 || this.keys.z !== 0 || turning

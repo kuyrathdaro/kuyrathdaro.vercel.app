@@ -15,10 +15,10 @@ type Props = {
 }
 
 const GUITAR_TILT = -2.5
-/** Wide open, but the right door still clears the character by about 7 cm. */
+/** Wide open. The character stands between the door tips (see WARDROBE_SPOT). */
 const DOOR_SWING = 75
 /** A slow swing: CLAUDE.md asks for at least 0.8 seconds. */
-const DOOR_SECONDS = 1.1
+export const DOOR_SECONDS = 1.1
 
 export function Room({ url, hovered, wardrobeOpen, instant }: Props) {
   const { scene } = useGLTF(url, DRACO_PATH)
