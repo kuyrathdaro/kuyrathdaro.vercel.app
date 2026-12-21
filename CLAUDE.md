@@ -6,10 +6,10 @@
 - blender/reference/room_blockout_reference.svg: layout of the room, desk, chair, bed, lamp, guitar, bookshelf, and wardrobe. If it is missing, ask me before guessing positions.
 
 ## Project goal
-A fun, personal 3D portfolio set in a small room. It is not a recruiter-focused site, so the 3D is the main experience. The room fills the window, with no sidebar menu. Visitors click objects, and the content opens as normal HTML in a card over the room. It must always be reachable without the 3D.
+A fun, personal 3D portfolio set in a small room. It is not a recruiter-focused site, so the 3D is the main experience, and it plays like a small 3D game. The room fills the whole window: no sidebar, no side column, no menu beside the room. The visitor walks the character freely around the room and interacts with objects. The content opens as normal HTML in a card over the room, and closes back to the full room. There is no "Skip 3D" link. The HTML content is still reachable without the 3D: by keyboard (Tab), and on its own when the 3D fails, is too slow, or cannot run.
 
 ## Current phase
-Phase 2: bed, guitar, bookshelf, wardrobe, day and night toggle, character outfits, and then character actions (walking to objects and using them, see PLAN.md). Phase 1 is done. Character actions are planned, not started. Do not start Phase 3 without my OK.
+Phase 2: bed, guitar, bookshelf, wardrobe, day and night toggle, character outfits, and then character actions (walking to objects and using them, see PLAN.md). Phase 1 is done. Outfits are done, and the wardrobe now opens wide into a game-style dressing room. New hands, ears, and nose for the character are done (the character stays the same person otherwise). Next, in this order: remove the side column so the room fills the window; free walking is done (2026-12-22: keys and E on a computer, tap to walk and a Use button on a phone); then the character actions: the character walks around the room, sits on the chair at the laptop, picks up the guitar and plays it, opens the wardrobe wide to change clothes, and changes into pyjamas to sleep in the bed. Build them one at a time, in the order in PLAN.md, with still pictures approved first. Do not start Phase 3 without my OK.
 
 ## Non-negotiable rules
 - Motion safety comes first. Never move the camera without visitor input.
@@ -20,7 +20,7 @@ Phase 2: bed, guitar, bookshelf, wardrobe, day and night toggle, character outfi
 - Sound is off by default and starts only after a visitor action.
 
 ## Content rules
-- Editable content lives in `src/data/*.json` (site, experiments, buildlog, books, currently, outfits, notes, contact). Do not hard-code content in components.
+- Editable content lives in `src/data/*.json` (site, experiments, buildlog, books, currently, outfits, notes). Do not hard-code content in components.
 - Use placeholder text and images, and mark them clearly as placeholders.
 - Do not use copyrighted cover art or images without my confirmation. Use spine colors and labels instead.
 
@@ -36,22 +36,22 @@ Phase 2: bed, guitar, bookshelf, wardrobe, day and night toggle, character outfi
 
 ## Loading rules
 - Load only `room.glb` and `character.glb` before the room appears. All furniture is in the first file and all outfits are in the second, so each loads once.
-- Show the name immediately, before any 3D loads. The full list of sections is one click away through "Skip 3D".
+- Show the name immediately, before any 3D loads.
 - Show a loading screen while the room loads:
   - A progress bar with a percentage, not a spinner alone.
   - One short line of text, such as "Setting up the room."
   - Plain CSS and one small image only. No 3D in the loader.
   - Fade out when the room is ready. Under reduced motion, switch instantly.
-- Provide a "Skip 3D" link on the loading screen and at the top of the page. It goes straight to the HTML content.
+- No "Skip 3D" link (removed at my request). The section list stays reachable with the Tab key, and the fallback below covers slow or broken 3D.
 - If the room has not loaded after 15 seconds, show the static fallback image and the HTML content instead of an endless loader.
 - Sound files load after the room is visible, and only after a visitor action.
 - Phone: load the `_lod1` files only.
 - Dispose of loader assets once the room is shown.
 
 ### Loading acceptance check
-- [ ] The name shows at once, and "Skip 3D" opens all the HTML content before the 3D finishes loading.
+- [ ] The name shows at once.
 - [ ] The progress bar moves while assets load.
-- [ ] "Skip 3D" works at any time during loading.
+- [ ] The section list can be reached with the Tab key during and after loading.
 - [ ] After 15 seconds with no room, the fallback appears.
 - [ ] No optional asset loads before the room is visible.
 
@@ -74,18 +74,20 @@ Before finishing any change that touches the camera, animation, or transitions, 
 - No strobing lights, high-contrast flicker, or fast color shifts. The day and night change fades over about 0.5 seconds.
 - Hover effects are small: under 3 degrees of tilt or 5 mm of movement.
 - Drag rotation is limited to about 30 degrees each way, with spring-back on release.
-- Wardrobe doors rotate no more than a few degrees on their own. When the character opens them, they may reach about 75 degrees, over at least 0.8 seconds. Under reduced motion they appear open instantly.
+- Wardrobe doors open wide (about 75 degrees) only when the visitor clicks the wardrobe, over at least 0.8 seconds (1.1 now) with ease-in and ease-out and no overshoot. They never move on their own. Under reduced motion they appear open instantly.
 - Outfit changes fade over about 0.5 seconds, then play the idle pose.
 - Foreground objects near the camera stay still. No particles or grass close to the view.
 
-### Character actions (planned)
-- The character walks or uses an object only after a visitor's click or tap. Never on load, on a timer, or on idle.
-- The camera stays still while the character walks or acts. It never follows the character.
-- A walk takes up to about 2.5 seconds, with a soft start and stop. No running, jumping, or sudden turns.
-- The character stays at least 1.5 m from the camera.
+### Free walking and character actions
+- The visitor controls the character like a small game. On a computer: arrow keys or WASD walk, and E uses the object the character stands next to (a prompt shows "E" and what it does). Mouse clicks on the room do nothing: no clicking objects from across the room. On a touch screen: tapping the floor walks there around the furniture, and a Use button replaces E. E with nothing in reach makes the character wave.
+- The character walks or uses an object only after visitor input (a key, click, or tap). Never on load, on a timer, or on idle. Releasing the keys stops the character with a soft stop.
+- The camera stays fixed on the whole room, like a diorama. It never follows, turns with, or zooms to the character.
+- Walking speed is calm, about 1 m per second, with a soft start and stop. Turns take at least 0.3 seconds. No running, jumping, sprint key, or sudden turns.
+- The character walks only on the floor area in the back part of the room, never through furniture or walls, and always stays at least 1.5 m from the camera.
+- Movement keys work only while the room has focus and no card text field is in use. They never scroll the page or move the camera.
 - Looping clips (walk, strum, type) are allowed only during an action. Strumming and typing stop after about 6 seconds and hold a still pose, so the render loop can rest.
 - Any action can be interrupted at any time by Escape, Back, or another click.
-- Still mode and reduced motion: no walking. The character fades or cuts to the final pose.
+- Still mode and reduced motion: no walking animation. A click or tap fades or cuts the character to the destination or the final pose. Movement keys move the character in short, instant steps (about 0.25 m per press).
 - The card opens at once and never waits for the animation.
 
 ### Visual stability
@@ -101,15 +103,18 @@ Before finishing any change that touches the camera, animation, or transitions, 
 
 ### Interaction
 - Every movement has a clear trigger the visitor started.
-- Clicking the same object again returns the camera to the overview, and the character to their usual spot.
+- Clicking the same object again returns the camera to the overview. The character puts the object back and stays free to walk.
 - Escape or a Back button always returns to the overview.
 - No surprise zooms when the page loads or a section opens in the background.
+- The wardrobe opens a game-style dressing room, not a card: after the click the camera moves in to frame the character, and a small menu over the room previews each outfit on the character. "Wear this" keeps it. Back, Escape, or another click on the wardrobe returns to the outfit worn before.
+- Menus over the room use fixed colors that stay readable by day and night. The Night, Still mode, and Stop buttons always stay visible.
 
 ### Test before finishing a change
 - [ ] Load the page with no input. The camera does not move.
 - [ ] Scroll the page. The camera does not move.
 - [ ] Click two objects in a row. Transitions are smooth and short, with no overshoot.
 - [ ] Turn on still mode. Idle, hover, walking, and camera motion stop.
+- [ ] Walk the character around with the keys and with clicks. The camera stays fixed, the page does not scroll, and the character never passes through furniture or comes closer than 1.5 m to the camera.
 - [ ] Turn on reduced motion in the system settings. Motion becomes fades or cuts.
 - [ ] Use the site for two minutes with several clicks. No dizziness or eye strain.
 - [ ] Check frame rate in DevTools with 4x CPU throttling. It stays above 30 fps.
@@ -195,7 +200,7 @@ Before finishing any change that touches the scene, models, textures, or the ren
 
 ## Done means
 - Desktop about 60 fps, mid-range phone 30 fps or more.
-- The loader shows progress, and the HTML content opens through "Skip 3D" before the 3D finishes.
+- The loader shows progress, and the HTML content opens on its own when the 3D fails or times out.
 - No camera movement without visitor input.
 - Reduced motion and still mode work.
 - Day and night toggle works and the choice is remembered.

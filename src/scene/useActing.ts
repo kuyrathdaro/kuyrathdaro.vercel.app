@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import {
   AnimationMixer,
   MathUtils,
@@ -10,15 +10,23 @@ import {
   type AnimationClip,
   type Object3D,
 } from 'three'
-import { CHARACTER, OBJECTS, type ObjectId } from './views'
+import { objectInReach } from './interact'
+import { OBJECTS, type ObjectId } from './views'
+import type { Walker } from './walker'
 
 type Acting = {
-  /** The open section, or null. The character points at the laptop and looks at anything else. */
+  /** The open section, or null. The character looks at the object they are using. */
   active: ObjectId | null
-  /** Goes up by one each time the visitor clicks the character. */
+  /** Goes up by one each time the character should wave. */
   waves: number
-  /** Still mode or reduced motion: poses change at once, with nothing in between. */
+  /** Still mode or reduced motion: poses change at once, and there is no walk cycle. */
   instant: boolean
+  /** Where the character stands and walks. Read and advanced every frame. */
+  walker: Walker
+  /** The group that carries the character across the floor. */
+  body: RefObject<Object3D | null>
+  /** Called when the object in reach changes. */
+  onReach: (id: ObjectId | null) => void
 }
 
 const BLEND_SECONDS = 0.25
@@ -31,14 +39,19 @@ const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
 const SETTLED = 1e-3
 
-/** How far the head turns and dips to face an object, from the rest pose. */
-function lookAngles(id: ObjectId | null) {
-  // The point clip already turns the head to the laptop.
-  if (!id || id === 'laptop') return { turn: 0, nod: 0 }
+/** Walk cycle swing at full speed, in radians: calm steps, no running. */
+const THIGH_SWING = MathUtils.degToRad(22)
+const KNEE_BEND = MathUtils.degToRad(30)
+const ARM_SWING = MathUtils.degToRad(14)
+const WALK_BONES = ['thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'upper_arm.L', 'upper_arm.R'] as const
+
+/** How far the head turns and dips to face an object, from where the character stands. */
+function lookAngles(id: ObjectId | null, walker: Walker) {
+  if (!id) return { turn: 0, nod: 0 }
   const [x, y, z] = OBJECTS[id].position
-  const dx = x - CHARACTER.position[0]
-  const dz = z - CHARACTER.position[2]
-  const turn = MathUtils.euclideanModulo(Math.atan2(dx, dz) - CHARACTER.facing + Math.PI, 2 * Math.PI)
+  const dx = x - walker.x
+  const dz = z - walker.z
+  const turn = MathUtils.euclideanModulo(Math.atan2(dx, dz) - walker.heading + Math.PI, 2 * Math.PI)
   return {
     turn: MathUtils.clamp(turn - Math.PI, -MAX_TURN, MAX_TURN),
     nod: MathUtils.clamp(Math.atan2(HEAD_HEIGHT - y, Math.hypot(dx, dz)), -MAX_NOD, MAX_NOD),
@@ -52,16 +65,25 @@ type Rig = {
   head: Object3D
   /** The head as the clips left it, before the extra turn. */
   headPose: Quaternion
+  /** Leg and arm bones, with their pose as the clips left it, before the walk swing. */
+  limbs: { bone: Object3D; pose: Quaternion }[]
 }
 
+const axisAngle = (angle: number) => new Quaternion().setFromAxisAngle(RIGHT, angle)
+
 /**
- * Plays the clips that come with the character. Every clip starts from the rest pose, so the
- * point clip at zero is also how the character stands. Frames are drawn only during a gesture.
+ * Moves the character across the floor and plays the clips that come with it. Every clip starts
+ * from the rest pose, so the point clip at zero is also how the character stands. The walk cycle
+ * is a gentle leg and arm swing on top. Frames are drawn only while something moves.
  */
-export function useActing(root: Object3D, clips: AnimationClip[], { active, waves, instant }: Acting) {
+export function useActing(
+  root: Object3D,
+  clips: AnimationClip[],
+  { active, waves, instant, walker, body, onReach }: Acting,
+) {
   const invalidate = useThree((state) => state.invalidate)
   const rig = useRef<Rig | null>(null)
-  const now = useRef({ point: 0, waving: false, waveTime: 0, turn: 0, nod: 0 })
+  const now = useRef({ waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null })
 
   useEffect(() => {
     const pointClip = clips.find(({ name }) => name === 'point')
@@ -81,7 +103,11 @@ export function useActing(root: Object3D, clips: AnimationClip[], { active, wave
       object.computeBoundingSphere()
       if (object.boundingSphere) object.boundingSphere.radius *= 1.5
     })
-    rig.current = { mixer, point, wave, head, headPose: head.quaternion.clone() }
+    const limbs = WALK_BONES.flatMap((name) => {
+      const bone = root.getObjectByName(name.replace('.', ''))
+      return bone ? [{ bone, pose: bone.quaternion.clone() }] : []
+    })
+    rig.current = { mixer, point, wave, head, headPose: head.quaternion.clone(), limbs }
     invalidate()
 
     return () => {
@@ -112,33 +138,43 @@ export function useActing(root: Object3D, clips: AnimationClip[], { active, wave
   }, [waves, instant, invalidate])
 
   useFrame((_, delta) => {
-    if (!rig.current) return
-    const { mixer, point, wave, head, headPose } = rig.current
-    const current = now.current
     const step = Math.min(delta, 1 / 20)
-    const pointLength = point.getClip().duration
+    const walking = walker.update(step)
+    if (body.current) {
+      body.current.position.set(walker.x, 0, walker.z)
+      body.current.rotation.set(0, walker.heading, 0)
+    }
+
+    const current = now.current
+    const reach = objectInReach(walker)
+    if (reach !== current.reach) {
+      current.reach = reach
+      onReach(reach)
+    }
+
+    if (!rig.current) {
+      if (walking) invalidate()
+      return
+    }
+    const { mixer, point, wave, head, headPose, limbs } = rig.current
     const waveLength = wave.getClip().duration
 
     if (current.waving && !instant) {
       current.waveTime += step
       if (current.waveTime >= waveLength) current.waving = false
     }
-    const pointTarget = active === 'laptop' ? 1 : 0
-    // Someone who waves looks at the visitor.
-    const look = lookAngles(current.waving ? null : active)
+    // Someone who waves looks at the visitor; someone walking looks where they go.
+    const look = lookAngles(current.waving || walking ? null : active, walker)
     if (instant) {
-      current.point = pointTarget
       current.turn = look.turn
       current.nod = look.nod
     } else {
-      const reach = step / pointLength
-      current.point += MathUtils.clamp(pointTarget - current.point, -reach, reach)
       current.turn = MathUtils.damp(current.turn, look.turn, 6, step)
       current.nod = MathUtils.damp(current.nod, look.nod, 6, step)
     }
     const settled =
+      !walking &&
       !(current.waving && !instant) &&
-      current.point === pointTarget &&
       Math.abs(current.turn - look.turn) + Math.abs(current.nod - look.nod) < SETTLED
 
     let waveWeight = 0
@@ -148,19 +184,43 @@ export function useActing(root: Object3D, clips: AnimationClip[], { active, wave
     }
     wave.time = current.waveTime
     wave.setEffectiveWeight(waveWeight)
-    point.time = current.point * pointLength
+    point.time = 0
     point.setEffectiveWeight(1 - waveWeight)
 
-    // The mixer skips bones that did not change, so undo last frame's turn before it runs.
+    // The mixer skips bones that did not change, so undo last frame's extra turns before it runs.
     head.quaternion.copy(headPose)
+    for (const limb of limbs) limb.bone.quaternion.copy(limb.pose)
     mixer.update(0)
     headPose.copy(head.quaternion)
+    for (const limb of limbs) limb.pose.copy(limb.bone.quaternion)
+
+    // Walk cycle: legs swing opposite each other, knees bend on the back swing, arms swing
+    // against the legs. It fades in and out with the walking speed. Not in still mode.
+    const amount = instant ? 0 : Math.min(1, walker.speed)
+    if (amount > 0) {
+      const angle = walker.phase * Math.PI * 2
+      const swing = Math.sin(angle) * amount
+      const bend = (side: number) => Math.max(0, -side * Math.sin(angle)) * KNEE_BEND * amount
+      const offsets: Record<string, number> = {
+        thighL: swing * THIGH_SWING,
+        thighR: -swing * THIGH_SWING,
+        shinL: -bend(1),
+        shinR: -bend(-1),
+        upper_armL: -swing * ARM_SWING,
+        upper_armR: swing * ARM_SWING,
+      }
+      for (const { bone } of limbs) {
+        const offset = offsets[bone.name]
+        if (offset) bone.quaternion.multiply(axisAngle(offset))
+      }
+    }
+
     if (head.parent) {
       const parent = head.parent.getWorldQuaternion(new Quaternion())
       const turned = new Quaternion()
-        .setFromAxisAngle(UP, CHARACTER.facing + current.turn)
+        .setFromAxisAngle(UP, walker.heading + current.turn)
         .multiply(new Quaternion().setFromAxisAngle(RIGHT, current.nod))
-        .multiply(new Quaternion().setFromAxisAngle(UP, -CHARACTER.facing))
+        .multiply(new Quaternion().setFromAxisAngle(UP, -walker.heading))
       head.quaternion.premultiply(parent).premultiply(turned).premultiply(parent.invert())
     }
 

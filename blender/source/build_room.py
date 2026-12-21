@@ -31,15 +31,20 @@ LAPTOP = Vector((DESK_X, 1.40, DESK_H))
 LAMP = Vector((DESK_X - 0.52, 1.57, DESK_H))
 BED = Vector((1.53, 0.78, 0.0))  # floor center
 BED_W, BED_L = 0.90, 1.98
-SHELF = Vector((DESK_X, 1.69, 1.34))  # bottom center of the wall shelf
-SHELF_W, SHELF_D, SHELF_GAP, BOARD = 1.10, 0.20, 0.32, 0.024
+# Tall bookshelf on the floor against the left wall, its front facing +X (into the room).
+# It stops in front of the wardrobe, so the left wardrobe door clears it when opened wide.
+SHELF_W, SHELF_D, SHELF_H, BOARD = 0.58, 0.28, 1.85, 0.024  # W runs along Y, D along X
+SHELF = Vector((-ROOM_X + SHELF_D / 2 + 0.002, 0.22, 0.0))  # floor center, 0.76 m in front of the wardrobe
+SHELF_BOARDS = (0.06, 0.42, 0.78, 1.14, 1.50)  # board bottoms; books stand on the 3rd and 4th
+# Picture frame on the back wall above the desk, where the wall shelf used to be.
+FRAME = Vector((DESK_X, ROOM_Y - 0.012, 1.56))  # center
+FRAME_W, FRAME_H = 0.66, 0.48
 GUITAR = Vector((0.83, 1.48, 0.0))
 CHAIR = Vector((DESK_X - 0.10, 0.86, 0.0))  # back stays below the desktop as seen from the camera
 WARDROBE = Vector((-1.52, 1.52, 0.0))  # floor center
 WARDROBE_W, WARDROBE_D, WARDROBE_H = 0.84, 0.50, 1.95
 SKETCHBOOK = Vector((DESK_X + 0.42, 1.30, DESK_H))
-CARD = Vector((DESK_X - 0.30, 1.19, DESK_H))
-CURRENTLY = Vector((DESK_X + 0.33, 1.68, 1.34 + 0.024))  # on the lower shelf board
+CURRENTLY = Vector((SHELF.x + 0.01, 0.05, 1.50 + 0.024))  # lying flat on the 5th board, front end
 CHARACTER = Vector((-0.91, 0.80, 0.0))  # exported separately, see character.blend
 CAMERA_FOV = 60
 
@@ -64,6 +69,13 @@ PALETTE = {
     "guitar": "#cf7f3a",
     "bulb": "#fff0c4",
     "sky": "#a8d8ef",
+    # Clothes in the wardrobe, matching the character outfits.
+    "suit": "#23262e",
+    "white": "#f6f3ec",
+    "denim": "#3f5f8c",
+    "teal": "#2e5a63",
+    "tan": "#c79a68",
+    "leaf": "#6f9a6a",
 }
 
 
@@ -319,17 +331,72 @@ def make_bed(col, suffix, lod):
 
 
 def make_bookshelf(col, suffix, lod):
-    """Wall shelf with two boards. Books are instanced on the site, so none are baked in."""
+    """Tall floor bookshelf on the left wall. Books are instanced on the site, so none are baked in.
+
+    The lower boards hold storage boxes and the top holds a small plant, so it never looks empty.
+    """
     b = Builder("bookshelf" + suffix, col)
     wood, dark = paint("wood"), paint("wood_dark")
     seg = 1 if lod else 2
-    for level in (0, 1):
-        z = BOARD / 2 + level * (SHELF_GAP + BOARD)
-        b.box(SHELF + Vector((0, 0, z)), (SHELF_W, SHELF_D, BOARD), wood, 0.005, seg)
-    tall = SHELF_GAP + 2 * BOARD + 0.05
+    w, d, h, t = SHELF_W, SHELF_D, SHELF_H, 0.022
+    front = SHELF.x + d / 2
+    # Sides, back, top, and a plinth.
     for side in (-1, 1):
-        b.box(SHELF + Vector((side * (SHELF_W / 2 + 0.011), 0, tall / 2 - 0.02)), (0.022, SHELF_D + 0.01, tall), dark, 0.005, seg)
+        b.box(SHELF + Vector((0, side * (w / 2 - t / 2), h / 2)), (d, t, h), dark, 0.004, seg)
+    b.box(SHELF + Vector((-d / 2 + 0.006, 0, h / 2)), (0.012, w - 2 * t, h), wood)
+    b.box(SHELF + Vector((0, 0, h - t / 2)), (d + 0.01, w + 0.01, t), dark, 0.004, seg)
+    b.box(SHELF + Vector((0.004, 0, 0.03)), (d - 0.008, w - 2 * t, 0.06), dark)
+    for z in SHELF_BOARDS:
+        b.box(SHELF + Vector((0, 0, z + BOARD / 2)), (d - 0.012, w - 2 * t, BOARD), wood, 0.003, seg)
+    inner = w - 2 * t
+    # Storage boxes on the two lowest boards.
+    for z, tones in ((SHELF_BOARDS[0] + BOARD, ("navy", "mustard")), (SHELF_BOARDS[1] + BOARD, ("cream", "navy_light"))):
+        for i, tone in enumerate(tones):
+            y = SHELF.y + (i - 0.5) * inner / 2
+            b.box(Vector((front - 0.13, y, z + 0.13)), (0.22, inner / 2 - 0.02, 0.26), paint(tone), 0.006, 1)
+            b.box(Vector((front - 0.018, y, z + 0.19)), (0.004, 0.07, 0.018), paint("wood_dark"))  # handle slot
+    # A small plant on top.
+    top = h + 0.002
+    pot = Vector((SHELF.x + 0.02, SHELF.y + 0.12, top))
+    b.tube(pot, pot + Vector((0, 0, 0.12)), 0.055, 0.07, paint("red"), 8 if lod else 12)
+    for i, (dx, dy, dz, r) in enumerate(((0, 0, 0.17, 0.07), (0.04, 0.04, 0.21, 0.05), (-0.03, -0.04, 0.22, 0.05), (0.0, -0.01, 0.26, 0.045))):
+        b.ball(pot + Vector((dx, dy, dz)), r, paint("leaf"), 6 if lod else 10)
     return b.finish(SHELF)
+
+
+def make_picture_frame(col, suffix, lod):
+    """A framed placeholder painting above the desk: sky, a sun, and two soft hills."""
+    b = Builder("picture_frame" + suffix, col)
+    w, h = FRAME_W, FRAME_H
+    face = FRAME.y - 0.012  # front of the mat, toward the camera (-Y)
+    frame_t, border = 0.022, 0.035
+    for dz in (-1, 1):
+        b.box(FRAME + Vector((0, -0.008, dz * (h / 2 - border / 2))), (w, frame_t, border), paint("wood_dark"), 0.004, 1)
+    for dx in (-1, 1):
+        b.box(FRAME + Vector((dx * (w / 2 - border / 2), -0.008, 0)), (border, frame_t, h - 2 * border), paint("wood_dark"), 0.004, 1)
+    b.box(FRAME + Vector((0, 0, 0)), (w - 2 * border, 0.008, h - 2 * border), paint("cream"))  # mat
+    pw, ph = w - 2 * border - 0.07, h - 2 * border - 0.07
+    b.box(Vector((FRAME.x, face + 0.0035, FRAME.z)), (pw, 0.002, ph), paint("sky"))
+    sun = Vector((FRAME.x + pw * 0.22, face + 0.001, FRAME.z + ph * 0.18))
+    b.tube(sun + Vector((0, 0.001, 0)), sun - Vector((0, 0.002, 0)), 0.045, 0.045, paint("mustard"), 10 if lod else 20)
+    for layer, (cx, cz, rx, rz, tone) in enumerate(((-0.12, -0.13, 0.26, 0.15, "wall"), (0.13, -0.16, 0.24, 0.12, "leaf"))):
+        # The nearer hill sits a little in front, so the two never flicker into each other.
+        depth = face - 0.002 - layer * 0.0015
+        hill = Vector((FRAME.x + cx, depth, FRAME.z + cz))
+        part = bmesh.new()
+        segs = 8 if lod else 16
+        verts = [part.verts.new((0, 0, 0))]
+        for i in range(segs + 1):
+            a = math.pi * i / segs
+            x, z = -math.cos(a) * rx, math.sin(a) * rz
+            x = max(-pw / 2 - cx, min(pw / 2 - cx, x))
+            verts.append(part.verts.new((x, 0, z)))
+        for i in range(1, segs + 1):
+            part.faces.new((verts[0], verts[i + 1], verts[i]))
+        b._add(part, paint(tone), Matrix.Translation(hill))
+        left, right = max(cx - rx, -pw / 2), min(cx + rx, pw / 2)
+        b.box(Vector((FRAME.x + (left + right) / 2, depth + 0.0005, FRAME.z - ph / 2 + (cz + ph / 2) / 2)), (right - left, 0.001, cz + ph / 2), paint(tone))
+    return b.finish(FRAME)
 
 
 def make_chair(col, suffix, lod):
@@ -381,9 +448,55 @@ def panel_door(width, height, depth, panels):
     return bm
 
 
+def make_wardrobe_inside(b, lod):
+    """What the open doors show: a back panel, a shelf of folded clothes, the outfits on a rail, and shoes.
+
+    Plain boxes, no bevels, to stay inside the wardrobe budget. The phone version drops the
+    hangers and shoes and keeps one folded piece per stack.
+    """
+    w, d, h, t = WARDROBE_W, WARDROBE_D, WARDROBE_H, 0.025
+    inner = w - 2 * t
+    at = lambda x, y, z: WARDROBE + Vector((x, y, z))
+    sides = 6 if lod else 8
+    b.box(at(0, d / 2 - 0.012, (0.10 + h) / 2), (inner, 0.012, h - 0.10), paint("wood"))
+
+    # Top shelf with three stacks of folded clothes.
+    shelf_z = 1.64
+    b.box(at(0, 0.01, shelf_z), (inner, d - 0.05, 0.02), paint("cream"), 0.003, 1)
+    for x, tones in ((-0.25, ("denim", "white", "teal")), (0.0, ("white", "suit")), (0.24, ("teal", "denim", "white"))):
+        z = shelf_z + 0.01
+        for i, tone in enumerate(tones[:1] if lod else tones):
+            b.box(at(x + (i % 2) * 0.008, 0.02, z + 0.022), (0.21, 0.26, 0.044), paint(tone))
+            z += 0.044
+
+    # Rail and hanging clothes. Garments hang side-on, so the front shows a row of colors.
+    rail_z = 1.53
+    b.tube(at(-inner / 2, 0.03, rail_z), at(inner / 2, 0.03, rail_z), 0.011, 0.011, paint("mustard"), sides)
+    hanging = (
+        (-0.30, "suit", 0.80, 0.08),  # blazer
+        (-0.21, "suit", 0.92, 0.05),  # suit trousers
+        (-0.11, "white", 0.70, 0.09),  # hoodie
+        (-0.01, "white", 0.62, 0.05),  # tee
+        (0.08, "denim", 0.86, 0.05),  # jeans
+        (0.18, "teal", 0.72, 0.06),  # pyjama top
+        (0.27, "teal", 0.88, 0.05),  # pyjama trousers
+    )
+    for x, tone, length, thick in hanging:
+        top = rail_z - 0.07
+        if not lod:
+            b.tube(at(x, 0.03, rail_z + 0.012), at(x, 0.03, top), 0.003, 0.003, paint("wood_dark"), 4, capped=False)
+            b.box(at(x, 0.03, top - 0.006), (0.012, 0.36, 0.012), paint("wood_dark"))
+        b.box(at(x, 0.03, top - 0.012 - length / 2), (thick, 0.34, length), paint(tone))
+
+    # Shoes on the floor: dress shoes, sneakers, and slippers.
+    for x, tone in () if lod else ((-0.27, "suit"), (-0.02, "tan"), (0.23, "white")):
+        for dx in (-0.045, 0.045):
+            b.box(at(x + dx, -0.02, 0.10 + t + 0.03), (0.075, 0.24, 0.06), paint(tone))
+
+
 def make_wardrobe(col, suffix, lod):
     """Doors are separate, with origins on their outer edges, so the site can swing them open."""
-    cream, wood, dark = paint("cream"), paint("wood_dark"), paint("navy")
+    cream, wood = paint("cream"), paint("wood_dark")
     seg = 1 if lod else 2
     w, d, h, t = WARDROBE_W, WARDROBE_D, WARDROBE_H, 0.025
     base = 0.10
@@ -396,8 +509,7 @@ def make_wardrobe(col, suffix, lod):
             b.box(WARDROBE + Vector((side * (w / 2 - 0.05), sy * (d / 2 - 0.05), base / 2)), (0.05, 0.05, base), wood, 0.005, 1)
     b.box(WARDROBE + Vector((0, 0, base + t / 2)), (w - 2 * t, d, t), cream)
     b.box(WARDROBE + Vector((0, -0.005, h + 0.015)), (w + 0.04, d + 0.05, 0.035), wood, 0.008, seg)
-    # Dark panel just behind the doors. The inside is never seen, so it stays empty.
-    b.box(WARDROBE + Vector((0, front + 0.06, (base + h) / 2)), (w - 2 * t, 0.01, h - base), dark)
+    make_wardrobe_inside(b, lod)
     parts = [b.finish(WARDROBE)]
 
     gap = 0.004
@@ -444,21 +556,6 @@ def make_desk_items(col, suffix, lod):
     b.tube(end, tip, 0.0038, 0.0006, paint("cream"), 6)
     sketchbook = b.finish(SKETCHBOOK)
 
-    # Contact card: a folded tent card with a plain envelope mark.
-    c = Builder("contact_card" + suffix, col)
-    stand = Matrix.Translation(CARD) @ Matrix.Rotation(math.radians(10), 4, "Z")
-    front = stand @ Matrix.Translation((0, -0.030, 0)) @ Matrix.Rotation(math.radians(-17), 4, "X")
-    back = stand @ Matrix.Translation((0, 0.030, 0)) @ Matrix.Rotation(math.radians(17), 4, "X")
-    cw, ch = 0.135, 0.100
-    c.box((0, 0, ch / 2), (cw, 0.002, ch), paint("cream"), matrix=front)
-    c.box((0, 0, ch / 2), (cw, 0.002, ch), paint("cream"), matrix=back)
-    c.box((0, -0.0018, 0.056), (0.074, 0.0012, 0.048), paint("red"), matrix=front)
-    y = -0.0030
-    part = bmesh.new()
-    part.faces.new([part.verts.new(v) for v in ((-0.034, y, 0.077), (0.0, y, 0.053), (0.034, y, 0.077))])
-    c._add(part, paint("cream"), front)
-    card = c.finish(CARD)
-
     # "Reading now": three books lying flat on the free end of the lower shelf.
     n = Builder("currently_stack" + suffix, col)
     height = 0.0
@@ -470,7 +567,7 @@ def make_desk_items(col, suffix, lod):
         # Page edge on the short side.
         n.box((width / 2 - 0.001, 0, thick / 2), (0.004, depth - 0.012, thick - 0.008), paint("cream"), matrix=m)
         height += thick
-    return [sketchbook, card, n.finish(CURRENTLY)]
+    return [sketchbook, n.finish(CURRENTLY)]
 
 
 def smooth_outline(points, steps):
@@ -604,7 +701,7 @@ def unwrap(objects, size):
     weight = {
         "laptop": 3.6, "desk_lamp": 2.6, "desk": 1.9, "bookshelf": 1.9, "bed": 1.3, "room_shell": 1.0,
         "guitar_body": 2.3, "guitar_stand": 1.3, "wardrobe": 1.2, "chair": 1.7,
-        "sketchbook": 3.2, "contact_card": 3.6, "currently_stack": 2.4,
+        "sketchbook": 3.2, "currently_stack": 2.4, "picture_frame": 2.8,
     }
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
@@ -632,6 +729,20 @@ def unwrap(objects, size):
                     scale *= 3.0
             for loop in poly.loop_indices:
                 uv[loop].uv *= scale
+            # The narrow bevels around the door panels unwrap thinner than a pixel, so the bake
+            # misses them and they show as black lines. Widen any such sliver to 8% of its length.
+            if obj.name.startswith("wardrobe_door"):
+                loops = list(poly.loop_indices)
+                us = [uv[i].uv.x for i in loops]
+                vs = [uv[i].uv.y for i in loops]
+                width, height = max(us) - min(us), max(vs) - min(vs)
+                cx, cy = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
+                if 0 < width < 0.08 * height:
+                    for i in loops:
+                        uv[i].uv.x = cx + (uv[i].uv.x - cx) * (0.08 * height / width)
+                elif 0 < height < 0.08 * width:
+                    for i in loops:
+                        uv[i].uv.y = cy + (uv[i].uv.y - cy) * (0.08 * width / height)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
@@ -769,7 +880,7 @@ def build_version(scene, with_lamp, lod, atlas_dir, samples):
     sky = make_sky(col, suffix)
     solid = [
         make_shell(col, suffix, lod), make_desk(col, suffix, lod), make_laptop(col, suffix, lod),
-        make_bed(col, suffix, lod), make_bookshelf(col, suffix, lod),
+        make_bed(col, suffix, lod), make_bookshelf(col, suffix, lod), make_picture_frame(col, suffix, lod),
         *make_guitar(col, suffix, lod), *make_wardrobe(col, suffix, lod), make_chair(col, suffix, lod), *make_desk_items(col, suffix, lod),
     ]
     if with_lamp:
@@ -779,7 +890,14 @@ def build_version(scene, with_lamp, lod, atlas_dir, samples):
     if not samples:
         return counts
 
+    # The doors bake closed, but light passes through them, so the inside is lit when the site
+    # swings them open. Baking them open tinted the doors green from the wall beside them.
+    doors = [o for o in solid if o.name.startswith("wardrobe_door") or o.name.startswith("wardrobe_handle")]
+    for door in doors:
+        door.visible_shadow = door.visible_diffuse = door.visible_glossy = door.visible_transmission = False
     room_image = bake_set(scene, solid, "room_atlas" + suffix, 512 if lod else 1024, atlas_dir, samples)
+    for door in doors:
+        door.visible_shadow = door.visible_diffuse = door.visible_glossy = door.visible_transmission = True
     room = unlit("mat_room" + suffix, room_image)
     shade = unlit("mat_lamp_shade" + suffix, room_image)
     for obj in solid:
@@ -811,19 +929,21 @@ def add_preview_rig(scene):
     camera("cam_three_quarter", (1.45, -0.75, 1.55), target=(-0.15, 1.35, 0.75))
 
     camera("cam_bed_corner", (-0.6, -0.9, 1.5), target=(1.15, 1.15, 0.55))
+    camera("cam_bookshelf", (-0.35, -0.9, 1.5), target=(-1.8, 0.25, 1.0))
 
     # Stand-in books. The site draws its own from src/data/books.json.
     tones = ["red", "cream", "navy", "mustard", "navy_light", "wood_dark", "wall", "red", "navy", "cream"]
-    for level, (start, count) in enumerate(((-0.53, 6), (0.05, 4))):
-        x = SHELF.x + start
+    # Same layout as src/scene/Books.tsx: spines face +X, rows start at the back end (+Y).
+    front = SHELF.x + SHELF_D / 2
+    for level, (board, count) in enumerate(((SHELF_BOARDS[2], 6), (SHELF_BOARDS[3], 4))):
+        y = SHELF.y + SHELF_W / 2 - 0.022 - 0.01
         for i in range(count):
-            thick, tall = 0.028 + 0.006 * ((i * 5) % 4), 0.205 + 0.014 * ((i * 3 + level) % 5)
+            thick, tall = 0.03 + 0.006 * ((i * 5) % 4), 0.205 + 0.014 * ((i * 3 + level) % 5)
             b = Builder("ref_book", col)
-            base = SHELF.z + BOARD + level * (SHELF_GAP + BOARD)
-            b.box((x + thick / 2, SHELF.y - 0.01, base + tall / 2), (thick, 0.145, tall), paint("cream"))
+            b.box((front - 0.005 - 0.0725, y - thick / 2, board + BOARD + tall / 2), (0.145, thick, tall), paint("cream"))
             book = b.finish()
             assign(book, unlit("mat_ref_book", color=PALETTE[tones[(i + level * 3) % len(tones)]]))
-            x += thick + 0.002
+            y -= thick + 0.002
 
     # A 14 cm pen checks the scale. It is never exported.
     b = Builder("ref_pen_14cm", col)

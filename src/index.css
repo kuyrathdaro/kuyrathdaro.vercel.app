@@ -45,8 +45,7 @@ body {
 main,
 .stage,
 .section-link,
-button,
-.skip {
+button {
   transition:
     color 0.5s ease,
     background-color 0.5s ease,
@@ -58,7 +57,7 @@ button:hover {
   transition-duration: 0.15s;
 }
 
-.layout[data-instant='true'] :is(main, .stage, .section-link, button, .skip) {
+.layout[data-instant='true'] :is(main, .stage, .section-link, button) {
   transition: none;
 }
 
@@ -109,10 +108,6 @@ button:hover {
 :root[data-time='night'] .loader img {
   background: #a9c2b4;
   border-radius: 50%;
-}
-
-.loader a {
-  color: var(--ink);
 }
 
 .loader-bar {
@@ -276,6 +271,56 @@ nav {
   margin-bottom: 1.5rem;
 }
 
+/* Wardrobe card: each outfit is a button. The one being worn is outlined and labeled. */
+.outfits {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outfit-pick {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  line-height: 1.4;
+  text-align: left;
+  background: var(--sage-pale);
+  border: 1.5px solid transparent;
+  border-radius: 0.625rem;
+}
+
+.outfit-pick:hover,
+.outfit-pick[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+
+.outfit-pick strong,
+.outfit-pick > span {
+  display: block;
+}
+
+.outfit-pick strong {
+  font-size: 1.1875rem;
+}
+
+.outfit-pick > span {
+  color: var(--ink-soft);
+}
+
+.wearing {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 999px;
+}
+
 .entries {
   display: grid;
   gap: 2rem;
@@ -360,17 +405,6 @@ a {
   color: var(--accent);
 }
 
-.skip {
-  position: absolute;
-  z-index: 1;
-  top: 0.75rem;
-  left: 0.75rem;
-  padding: 0.6rem 1rem;
-  color: var(--paper);
-  background: var(--ink);
-  border-radius: 0.5rem;
-}
-
 /* Names what a click would do. */
 .hover-label {
   position: absolute;
@@ -382,6 +416,131 @@ a {
   border-radius: 0.5rem;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* Game-style dressing room over the room view. Fixed colors: it reads the same by day and night. */
+.hud {
+  --hud-ink: #1d2433;
+  --hud-light: #f5f1e6;
+
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.6rem;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 0.9rem 1rem 0.7rem;
+  color: var(--hud-light);
+  background: rgb(29 36 51 / 0.86);
+  border-radius: 0.75rem;
+}
+
+.hud:focus {
+  outline: none;
+}
+
+.hud-title,
+.hud-keys {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.hud-keys {
+  text-align: center;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.hud-pick {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.hud-pick strong {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.375rem;
+}
+
+.hud .wearing {
+  margin-left: 0;
+  color: var(--hud-ink);
+  background: var(--hud-light);
+}
+
+.hud-note {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.hud button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  color: var(--hud-light);
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.hud-pick button {
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.hud button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.hud .hud-wear {
+  color: var(--hud-ink);
+  background: var(--hud-light);
+  border-color: var(--hud-light);
+}
+
+.hud .hud-wear:hover {
+  background: #dde7de;
+}
+
+.hud-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.hud-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-dots li {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--hud-light);
+  border-radius: 50%;
+}
+
+.hud-dots li[data-on='true'] {
+  background: var(--hud-light);
+}
+
+/* No hover label over the dressing room. The settings (and Stop) stay visible. */
+.layout[data-hud='true'] .hover-label {
+  display: none;
 }
 
 @media (hover: none) {
@@ -467,4 +626,38 @@ a {
   .scene::after {
     transition: none;
   }
+}
+
+/* "E  Open the laptop" when the character is next to something. Fixed colors, readable by day
+   and night. On touch screens it is a Use button. */
+.use-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.5rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  color: #f5f1e6;
+  background: rgb(29 36 51 / 0.88);
+  font: inherit;
+  white-space: nowrap;
+}
+
+button.use-prompt {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.use-prompt kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.35em;
+  padding: 0.05em 0.4em;
+  border: 1px solid #f5f1e6;
+  border-radius: 0.3em;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
 }

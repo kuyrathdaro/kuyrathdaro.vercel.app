@@ -3,14 +3,19 @@ import { Loader } from './components/Loader'
 import { Panel } from './components/Panel'
 import { SceneBoundary } from './components/SceneBoundary'
 import { SectionContent } from './components/SectionContent'
+import { WardrobeMenu } from './components/WardrobeMenu'
 import site from './data/site.json'
 import notes from './data/notes.json'
 import { useComfort } from './hooks/useComfort'
 import { useDayNight } from './hooks/useDayNight'
+import { useOutfit } from './hooks/useOutfit'
 import { useRoomLoad } from './hooks/useRoomLoad'
 import { hasCloseView, type ObjectId, type ViewName } from './scene/views'
 
 const Scene = lazy(() => import('./scene/Scene'))
+
+/** A touch screen: tap to walk and a Use button, in place of the keys. */
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
 const SECTIONS = site.sections as {
   id: ObjectId
@@ -21,13 +26,16 @@ const SECTIONS = site.sections as {
 export default function App() {
   const { still, setStill, instant } = useComfort()
   const { night, setNight } = useDayNight()
-  const { status, progress, models, lowPower, markReady, fail, skip, retry } = useRoomLoad()
+  const { outfit, setOutfit } = useOutfit()
+  const { status, progress, models, lowPower, markReady, fail, retry } = useRoomLoad()
   const showScene = status === 'loading' || status === 'ready'
   const [held, setHeld] = useState(false)
   // The panel and the camera are separate: the list opens a panel without moving the camera.
   const [openId, setOpenId] = useState<ObjectId | null>(null)
   const [view, setView] = useState<ViewName>('overview')
   const [bookId, setBookId] = useState<string | null>(null)
+  // The outfit shown while browsing the wardrobe. It is kept only when the visitor wears it.
+  const [trying, setTrying] = useState<string | null>(null)
   // Turning the lamp to day shows a short tip in place of the About note.
   const [tipAsked, setTipAsked] = useState(false)
   const showTip = openId === 'lamp' && tipAsked && !night
@@ -37,16 +45,18 @@ export default function App() {
   const open = useCallback((id: ObjectId, book: string | null = null) => {
     setOpenId(id)
     setBookId(book)
+    setTrying(null)
     setTipAsked(false)
   }, [])
 
   const goBack = useCallback(() => {
     setOpenId(null)
     setBookId(null)
+    setTrying(null)
     setView('overview')
   }, [])
 
-  // The first click opens the section and moves closer. Clicking the same thing again goes back.
+  // Using an object (E or Use next to it) opens its section; using it again closes it.
   const onSelect = useCallback(
     (id: ObjectId, book?: string) => {
       // The lamp is a switch, so a second click turns it back instead of closing the panel.
@@ -68,6 +78,11 @@ export default function App() {
     [view, openId, bookId, night, setNight, open, goBack],
   )
 
+  // Walking away from an open card closes it, like leaving a menu in a game.
+  const onWalk = useCallback(() => {
+    if (openId) goBack()
+  }, [openId, goBack])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (openId || view !== 'overview')) goBack()
@@ -83,12 +98,9 @@ export default function App() {
     returnFocusTo.current = null
   }, [openId])
 
-  function leaveRoom() {
-    goBack()
-    skip()
-  }
-
-  const section = SECTIONS.find(({ id }) => id === openId)
+  // In the 3D room the wardrobe is a game-style dressing room over the view, not a card.
+  const dressing = showScene && openId === 'wardrobe'
+  const section = dressing ? undefined : SECTIONS.find(({ id }) => id === openId)
 
   const nightButton = (
     <button type="button" aria-pressed={night} onClick={() => setNight(!night)}>
@@ -97,11 +109,7 @@ export default function App() {
   )
 
   return (
-    <div className="layout" data-scene={showScene} data-instant={instant}>
-      <a className="skip" href="#content" onClick={leaveRoom}>
-        Skip 3D
-      </a>
-
+    <div className="layout" data-scene={showScene} data-instant={instant} data-hud={dressing}>
       <div className="stage">
         <div className="view">
           {showScene && models && (
@@ -114,9 +122,13 @@ export default function App() {
                   held={held}
                   night={night}
                   active={openId}
+                  outfit={trying ?? outfit}
                   lowPower={lowPower}
+                  canWalk={!dressing}
+                  touch={TOUCH}
                   onReady={markReady}
-                  onSelect={onSelect}
+                  onUse={onSelect}
+                  onWalk={onWalk}
                 />
               </Suspense>
             </SceneBoundary>
@@ -126,7 +138,6 @@ export default function App() {
               progress={progress}
               done={status === 'ready'}
               instant={instant}
-              onSkip={leaveRoom}
             />
           ) : (
             <img
@@ -135,13 +146,25 @@ export default function App() {
               alt={site.roomDescription}
             />
           )}
+          {dressing && (
+            <WardrobeMenu
+              worn={outfit}
+              trying={trying ?? outfit}
+              onTry={setTrying}
+              onWear={() => {
+                if (trying) setOutfit(trying)
+                goBack()
+              }}
+              onBack={goBack}
+            />
+          )}
         </div>
         {!showScene && (
           <div className="comfort">
             {status === 'failed' && <p role="status">The 3D room did not load.</p>}
-            {(status === 'skipped' || status === 'failed') && (
+            {status === 'failed' && (
               <button type="button" onClick={retry}>
-                {status === 'failed' ? 'Try again' : 'Show the 3D room'}
+                Try again
               </button>
             )}
             {nightButton}
@@ -170,13 +193,18 @@ export default function App() {
             {showTip ? (
               <p className="note">{notes.lampTip.text}</p>
             ) : (
-              <SectionContent id={section.id} bookId={bookId} />
+              <SectionContent
+                id={section.id}
+                bookId={bookId}
+                outfit={outfit}
+                onPickOutfit={setOutfit}
+              />
             )}
           </Panel>
         ) : (
           <>
             <h1>{site.title}</h1>
-            <p>{showScene ? site.hint : site.intro}</p>
+            <p>{showScene ? (TOUCH ? site.touchHint : site.hint) : site.intro}</p>
             {/* Beside the 3D room this list stays out of sight until a keyboard reaches it. */}
             <nav aria-label="Sections" ref={menu}>
               {SECTIONS.map(({ id, title, summary }) => (

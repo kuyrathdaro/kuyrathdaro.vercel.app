@@ -26,12 +26,15 @@ type RoomObject = {
   brightness: number
 }
 
-/** Things in the room that open a section. */
+/**
+ * Things in the room the character can use (walk up and press E, or tap Use). Only the wardrobe
+ * moves the camera, to frame the dressing room; the rest open over the fixed room view, like a
+ * diorama, so the camera never zooms to where the character stands.
+ */
 export const OBJECTS = {
   laptop: {
     position: [DESK_X, 0.88, -1.4],
     size: [0.42, 0.34, 0.36],
-    view: [DESK_X, 1.4, -0.4],
     mesh: 'laptop',
     brightness: 1.45,
   },
@@ -45,49 +48,41 @@ export const OBJECTS = {
   sketchbook: {
     position: [0.28, 0.77, -1.3],
     size: [0.24, 0.08, 0.28],
-    view: [0.28, 1.4, -0.3],
     mesh: 'sketchbook',
     brightness: 1.25,
   },
-  contact: {
-    position: [-0.44, 0.8, -1.19],
-    size: [0.18, 0.14, 0.13],
-    view: [-0.16, 1.4, -0.2],
-    mesh: 'contact_card',
-    brightness: 1.15,
-  },
-  // Sits behind the books, so a book is always hit first.
+  // Tall shelf on the left wall. The hit box sits behind the books, so a book is always hit first.
+  // No close view: the camera only slides, and from the front the shelf is seen side-on.
   bookshelf: {
-    position: [DESK_X, 1.66, -1.76],
-    size: [1.16, 0.68, 0.06],
-    view: [DESK_X, 1.6, -0.1],
+    position: [-1.935, 0.95, -0.22],
+    size: [0.13, 1.9, 0.58],
     mesh: 'bookshelf',
     brightness: 1.15,
   },
   currently: {
-    position: [0.19, 1.41, -1.68],
-    size: [0.26, 0.13, 0.2],
-    view: [0.19, 1.45, -0.5],
+    position: [-1.848, 1.57, -0.05],
+    size: [0.24, 0.12, 0.18],
     mesh: 'currently_stack',
     brightness: 1.3,
   },
   guitar: {
     position: [0.83, 0.6, -1.5],
     size: [0.38, 1.16, 0.24],
-    view: [0.75, 1.4, 0.1],
     mesh: 'guitar_body',
     brightness: 1.12,
   },
   bed: {
     position: [1.53, 0.39, -0.78],
     size: [0.92, 0.78, 2.0],
-    view: [1.15, 1.5, 0.4],
     mesh: 'bed',
     brightness: 1.15,
   },
+  // Frames the character head to toe in front of the open wardrobe, 1.7 m away, like a game
+  // dressing room.
   wardrobe: {
     position: [-1.52, 1.0, -1.52],
     size: [0.9, 2.0, 0.6],
+    view: [-0.95, 1.45, 0.9],
     mesh: 'wardrobe',
     brightness: 1.1,
   },
@@ -114,9 +109,13 @@ export const CHARACTER = {
   blocker: { position: [0, 0.86, 0] as Vec3, size: [0.48, 1.7, 0.16] as Vec3 },
 }
 
-/** Shelf boards: top surface, where the upright books start, and how many fit. */
+/**
+ * The tall bookshelf on the left wall: its front (books face +x, into the room), and the two boards
+ * the books stand on, each with its top surface, where the row starts (the back end, by the
+ * wardrobe), and how many fit. Rows run toward the camera (+z).
+ */
 export const SHELF = {
-  frontZ: -1.6,
-  lower: { y: 1.364, startX: DESK_X - 0.53, capacity: 16 },
-  upper: { y: 1.708, startX: DESK_X + 0.05, capacity: 10 },
+  frontX: -1.718,
+  lower: { y: 0.804, startZ: -0.478, capacity: 12 },
+  upper: { y: 1.164, startZ: -0.478, capacity: 12 },
 } as const

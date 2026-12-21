@@ -15,7 +15,10 @@ type Props = {
 }
 
 const GUITAR_TILT = -2.5
-const DOOR_SWING = 6
+/** Wide open, but the right door still clears the character by about 7 cm. */
+const DOOR_SWING = 75
+/** A slow swing: CLAUDE.md asks for at least 0.8 seconds. */
+const DOOR_SECONDS = 1.1
 
 export function Room({ url, hovered, wardrobeOpen, instant }: Props) {
   const { scene } = useGLTF(url, DRACO_PATH)
@@ -33,8 +36,9 @@ export function Room({ url, hovered, wardrobeOpen, instant }: Props) {
   const tilt = hovered === 'guitar' && !instant ? GUITAR_TILT : 0
   const door = wardrobeOpen ? DOOR_SWING : 0
   useSwing(scene, { name: 'guitar_body', axis: 'z', degrees: tilt, instant })
-  useSwing(scene, { name: 'wardrobe_door_left', axis: 'y', degrees: -door, instant })
-  useSwing(scene, { name: 'wardrobe_door_right', axis: 'y', degrees: door, instant })
+  const doors = { axis: 'y', instant, seconds: DOOR_SECONDS } as const
+  useSwing(scene, { name: 'wardrobe_door_left', degrees: -door, ...doors })
+  useSwing(scene, { name: 'wardrobe_door_right', degrees: door, ...doors })
 
   return <primitive object={scene} />
 }

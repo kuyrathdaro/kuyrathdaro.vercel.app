@@ -5,11 +5,10 @@ import { useTabVisible } from './useTabVisible'
 /**
  * loading: downloading, or waiting for the first frame
  * ready: the room is on screen
- * skipped: the visitor chose "Skip 3D"
  * failed: too slow, or something broke
  * unsupported: no usable WebGL
  */
-export type RoomStatus = 'loading' | 'ready' | 'skipped' | 'failed' | 'unsupported'
+export type RoomStatus = 'loading' | 'ready' | 'failed' | 'unsupported'
 
 /** Object URLs for the files the first view needs. */
 export type FirstViewModels = { room: string; character: string }
@@ -97,15 +96,11 @@ export function useRoomLoad() {
     setStatus('ready')
   }, [])
   const fail = useCallback(() => setStatus('failed'), [])
-  const skip = useCallback(
-    () => setStatus((now) => (now === 'loading' || now === 'ready' ? 'skipped' : now)),
-    [],
-  )
   const retry = useCallback(() => {
     setModels(null)
     setProgress(0)
     setStatus('loading')
   }, [])
 
-  return { status, progress, models, lowPower, markReady, fail, skip, retry }
+  return { status, progress, models, lowPower, markReady, fail, retry }
 }

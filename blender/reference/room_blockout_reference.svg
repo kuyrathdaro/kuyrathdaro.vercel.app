@@ -14,20 +14,19 @@
     <circle id="desk_lamp" cx="194" cy="93" r="9" fill="#f4b942"/>
     <rect id="wardrobe" x="66" y="73" width="84" height="50" fill="#f3ead9" stroke="#2b2a33"/>
     <rect id="sketchbook" x="280" y="109" width="17" height="23" fill="#c23a3c"/>
-    <rect id="contact_card" x="209" y="128" width="14" height="6" fill="#fff" stroke="#2b2a33"/>
     <circle id="character" cx="169" cy="170" r="24" fill="#7b9e87"/>
     <g id="phase_2" fill="#2c3547" fill-opacity="0.15" stroke="#2b2a33">
       <rect id="bed" x="368" y="73" width="90" height="198"/>
       <circle id="guitar" cx="343" cy="102" r="17"/>
       <rect id="chair" x="215" y="144" width="41" height="40"/>
-      <rect id="bookshelf" x="191" y="71" width="110" height="20"/>
+      <rect id="bookshelf" x="60" y="199" width="28" height="58"/>
     </g>
     <path id="camera" d="M260 405 l-12 18 h24 z" fill="#e0564f"/>
     <path d="M260 405 L106 173 M260 405 L414 173" stroke="#e0564f" stroke-dasharray="3 4" fill="none"/>
     <text x="236" y="140">desk</text><text x="208" y="90" font-size="11">lamp</text><text x="221" y="168" font-size="11">chair</text>
     <text x="120" y="212">character</text><text x="80" y="102" font-size="11">wardrobe</text><text x="376" y="62" font-size="11">window</text>
     <text x="402" y="180">bed</text><text x="327" y="134" font-size="11">guitar</text>
-    <text x="182" y="62" font-size="11">wall shelf, above desk</text><text x="280" y="420">camera, z 1.5, fov 60</text>
+    <text x="92" y="271" font-size="11">tall bookshelf</text><text x="182" y="62" font-size="11">picture frame, above desk</text><text x="280" y="420">camera, z 1.5, fov 60</text>
     <text x="226" y="452">4.0 m wide</text><text x="466" y="255">3.6 m deep</text>
   </g>
 
@@ -42,8 +41,8 @@
     <rect x="646" y="135" width="84" height="195" fill="#f3ead9" stroke="#2b2a33"/>
     <path d="M688 137 V320" stroke="#2b2a33"/>
     <text x="661" y="240" font-size="11">wardrobe</text>
-    <rect x="771" y="157" width="110" height="39" fill="#b87f49" fill-opacity="0.3" stroke="#2b2a33"/>
-    <text x="792" y="181" font-size="11">bookshelf</text>
+    <rect id="picture_frame" x="793" y="150" width="66" height="48" fill="#a8d8ef" stroke="#b87f49" stroke-width="4"/>
+    <text x="798" y="145" font-size="11">picture</text>
     <text x="945" y="182">window</text><text x="792" y="290">desk 0.74 m</text>
     <text x="1046" y="205">2.6 m high</text><text x="930" y="250" font-size="11">sill 0.95 m</text>
   </g>
@@ -58,9 +57,9 @@
     <text x="560" y="532">Character: (-0.91, 0.80, 0), faces the camera</text>
     <text x="560" y="552">Camera: (0, -1.55, 1.5), no roll, fixed 14 deg down pitch, fov 60</text>
     <text x="560" y="572">Bed: center (1.53, 0.78), 0.90 x 1.98, headboard under the window</text>
-    <text x="560" y="592">Guitar stand: (0.83, 1.48). Wall shelf: center (-0.14, 1.69), Z 1.34, 1.1 wide</text>
+    <text x="560" y="592">Guitar stand: (0.83, 1.48). Picture frame: (-0.14, 1.79, 1.56), 0.66 x 0.48</text>
     <text x="60" y="592">Wardrobe: center (-1.52, 1.52), 0.84 x 0.50 x 1.95 high, doors face -Y</text>
-    <text x="60" y="612">Sketchbook: (0.28, 1.30, 0.74). Contact card: (-0.44, 1.19, 0.74). Chair: (-0.24, 0.86)</text>
-    <text x="60" y="632">Reading now stack: (0.19, 1.68, 1.364), on the lower shelf board</text>
+    <text x="60" y="612">Sketchbook: (0.28, 1.30, 0.74). Chair: (-0.24, 0.86)</text>
+    <text x="60" y="632">Tall bookshelf: left wall, X -2.0..-1.72, Y -0.07..0.51, 1.85 high, 5 boards. Reading now stack on the 5th board</text>
   </g>
 </svg>

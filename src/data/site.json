@@ -1,8 +1,8 @@
 {
   "title": "Rathdaro’s room",
   "intro": "Placeholder intro. One or two lines about who lives here and what they make.",
-  "hint": "Pick anything in the room to see what it does.",
-  "greet": "Say hello",
+  "hint": "Walk with WASD or the arrow keys. Press E next to something to use it.",
+  "touchHint": "Tap the floor to walk. Tap Use next to something to use it.",
   "loading": "Setting up the room.",
   "roomDescription": "A small bedroom. A cream wardrobe stands behind a character in a dark suit, next to a desk with a lamp, a laptop, and a sketchbook under a bookshelf. A guitar and a bed are by the window.",
   "sections": [
@@ -13,7 +13,6 @@
     { "id": "currently", "action": "See what is on now", "title": "Currently", "summary": "Reading, listening, and learning" },
     { "id": "wardrobe", "action": "Open the wardrobe", "title": "Wardrobe", "summary": "What the character wears" },
     { "id": "guitar", "action": "Look at the guitar", "title": "The guitar", "summary": "What is being practiced" },
-    { "id": "bed", "action": "Check the bed", "title": "The bed", "summary": "A short note about sleep" },
-    { "id": "contact", "action": "Read the card", "title": "Say hi", "summary": "How to get in touch" }
+    { "id": "bed", "action": "Check the bed", "title": "The bed", "summary": "A short note about sleep" }
   ]
 }
