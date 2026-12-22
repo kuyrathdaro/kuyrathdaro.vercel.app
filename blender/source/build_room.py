@@ -40,8 +40,12 @@ SHELF_BOARDS = (0.06, 0.42, 0.78, 1.14, 1.50)  # board bottoms; books stand on t
 FRAME = Vector((DESK_X, ROOM_Y - 0.012, 1.56))  # center
 FRAME_W, FRAME_H = 0.66, 0.48
 GUITAR = Vector((0.83, 1.48, 0.0))
-CHAIR = Vector((DESK_X - 0.10, 0.86, 0.0))  # back stays below the desktop as seen from the camera
+CHAIR = Vector((DESK_X, 0.86, 0.0))  # centered on the laptop and square to the desk
 WARDROBE = Vector((-1.52, 1.52, 0.0))  # floor center
+# The shelf and the wardrobe are modeled at the spots above, then traded places (2026-12-23): the
+# shelf now stands against the back wall facing the camera, and the wardrobe against the left wall.
+SHELF_AT, SHELF_ROT = Vector((-1.45, 1.655, 0.0)), -90
+WARDROBE_AT, WARDROBE_ROT = Vector((-1.735, 0.42, 0.0)), 90
 WARDROBE_W, WARDROBE_D, WARDROBE_H = 0.84, 0.50, 1.95
 SKETCHBOOK = Vector((DESK_X + 0.42, 1.30, DESK_H))
 CURRENTLY = Vector((SHELF.x + 0.01, 0.05, 1.50 + 0.024))  # lying flat on the 5th board, front end
@@ -330,6 +334,53 @@ def make_bed(col, suffix, lod):
     return b.finish(BED)
 
 
+def make_sleep_cover(col, suffix, lod):
+    """The blanket raised over a lying body, from the chest to past the feet. The site hides it
+    until the character sleeps."""
+    b = Builder("sleep_cover" + suffix, col)
+    navy, light = paint("navy"), paint("navy_light")
+    nx, ny = (8, 8) if lod else (14, 16)
+    half, top, end, low = 0.42, 1.10, -0.12, 0.44
+    ridge = ((0.0, 0.23), (0.25, 0.25), (0.45, 0.21), (0.75, 0.16), (0.90, 0.21), (0.96, 0.15), (1.0, 0.0))
+
+    def height(u, v):
+        for (v0, h0), (v1, h1) in zip(ridge, ridge[1:]):
+            if v <= v1:
+                k = (v - v0) / (v1 - v0)
+                k = k * k * (3 - 2 * k)
+                return (h0 + (h1 - h0) * k) * (1 - abs(u) ** 5)
+        return 0.0
+
+    part, rows = bmesh.new(), []
+    for j in range(ny + 1):
+        v = j / ny
+        rows.append([
+            part.verts.new((BED.x + u * half, top + (end - top) * v, low + height(u, v)))
+            for u in (-1 + 2 * i / nx for i in range(nx + 1))
+        ])
+    for j in range(ny):
+        for i in range(nx):
+            part.faces.new((rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]))
+    # Close the end at the chest, so nobody looks in under it.
+    floor = [part.verts.new((v.co.x, v.co.y, low)) for v in rows[0]]
+    for i in range(nx):
+        part.faces.new((floor[i], rows[0][i], rows[0][i + 1], floor[i + 1]))
+    part.normal_update()
+    b._add(part, navy, smooth=True)
+    for face in b.bm.faces:
+        if face.calc_center_median().y > top - 0.16:
+            face.material_index = b._slot(light)
+    return b.finish(BED)
+
+
+def place(objects, old, new, degrees):
+    """Turns finished objects about the vertical axis and moves them, keeping clean transforms."""
+    turn = Matrix.Rotation(math.radians(degrees), 4, "Z")
+    for obj in objects:
+        obj.data.transform(turn)
+        obj.location = turn @ obj.location if obj.parent else new + turn @ (obj.location - old)
+
+
 def make_bookshelf(col, suffix, lod):
     """Tall floor bookshelf on the left wall. Books are instanced on the site, so none are baked in.
 
@@ -400,23 +451,44 @@ def make_picture_frame(col, suffix, lod):
 
 
 def make_chair(col, suffix, lod):
-    """Plain wooden desk chair, facing the desk and turned a little."""
-    b = Builder("chair" + suffix, col)
-    wood, dark, navy = paint("wood"), paint("wood_dark"), paint("navy_light")
-    seg, sides = (1, 6) if lod else (2, 10)
-    place = Matrix.Translation(CHAIR) @ Matrix.Rotation(math.radians(-16), 4, "Z")
-    w, d, seat = 0.41, 0.40, 0.44
-    b.box((0, 0, seat - 0.015), (w, d, 0.03), wood, 0.010, seg, place)
-    b.box((0, 0.005, seat + 0.014), (w - 0.05, d - 0.06, 0.028), navy, 0.011, seg, place)
+    """Gaming chair, facing the desk (+Y). The seat is its own mesh, so the site can swivel it on
+    the base. The back is lower than on a real one, so it does not hide the laptop."""
+    black, dark, red, cream = paint("suit"), paint("navy"), paint("red"), paint("cream")
+    soft = 1 if lod else 2  # bevel steps on the big cushions
+    edge = 0 if lod else 1  # and on the small parts
+    at = Matrix.Translation(CHAIR)
+
+    base = Builder("chair_base" + suffix, col)
+    sides = 6 if lod else 10
+    if not lod:
+        base.tube(CHAIR + Vector((0, 0, 0.055)), CHAIR + Vector((0, 0, 0.13)), 0.045, 0.036, dark, sides)
+    base.tube(CHAIR + Vector((0, 0, 0.12)), CHAIR + Vector((0, 0, 0.385)), 0.024, 0.024, black, sides)
+    for i in range(5):
+        # One leg points at the desk, so the star is even from the front.
+        spoke = at @ Matrix.Rotation(math.radians(90 + 72 * i), 4, "Z")
+        base.box((0.14, 0, 0.082), (0.25, 0.042, 0.030), dark, matrix=spoke)
+        base.box((0.255, 0, 0.034), (0.052, 0.040, 0.066), black, matrix=spoke)
+
+    b = Builder("chair_seat" + suffix, col)
+    b.box((0, 0.01, 0.415), (0.36, 0.42, 0.09), black, 0.022, soft, at)
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            top, foot = Vector((sx * 0.165, sy * 0.160, seat - 0.03)), Vector((sx * 0.190, sy * 0.190, 0.0))
-            b.tube(place @ foot, place @ top, 0.012, 0.018, dark, sides)
-        post_low, post_high = Vector((sx * 0.175, -0.180, seat)), Vector((sx * 0.165, -0.224, 0.785))
-        b.tube(place @ post_low, place @ post_high, 0.014, 0.012, dark, sides)
-    b.box((0, -0.072, 0.745), (0.39, 0.034, 0.095), wood, 0.008, seg, place @ Matrix.Translation((0, -0.147, 0)))
-    b.box((0, -0.060, 0.615), (0.36, 0.032, 0.045), wood, 0.006, seg, place @ Matrix.Translation((0, -0.143, 0)))
-    return b.finish(CHAIR)
+        b.box((sx * 0.200, 0.01, 0.428), (0.070, 0.41, 0.100), red, 0.018, edge, at)
+        # Armrest: a post from under the seat and a pad.
+        b.box((sx * 0.262, -0.03, 0.505), (0.026, 0.055, 0.225), dark, matrix=at)
+        b.box((sx * 0.262, 0.0, 0.628), (0.062, 0.235, 0.026), black, 0.009, edge, at)
+
+    # The back leans 7 degrees away from the desk.
+    back = at @ Matrix.Translation((0, -0.205, 0.44)) @ Matrix.Rotation(math.radians(7), 4, "X")
+    b.box((0, 0, 0.20), (0.31, 0.072, 0.42), black, 0.022, soft, back)
+    b.box((0, -0.002, 0.465), (0.28, 0.062, 0.17), black, 0.022, edge or 1, back)
+    for sx in (-1, 1):
+        wing = back @ Matrix.Translation((sx * 0.178, 0.018, 0.235)) @ Matrix.Rotation(math.radians(sx * 14), 4, "Z")
+        b.box((0, 0, 0), (0.074, 0.070, 0.33), red, 0.018, edge, wing)
+        # Racing stripes up the back and over the headrest, on the side the camera sees.
+        if not lod:
+            b.box((sx * 0.055, -0.037, 0.20), (0.014, 0.003, 0.36), cream, matrix=back)
+            b.box((sx * 0.055, -0.034, 0.478), (0.014, 0.003, 0.12), cream, matrix=back)
+    return b.finish(CHAIR), base.finish(CHAIR)
 
 
 def panel_door(width, height, depth, panels):
@@ -463,7 +535,7 @@ def make_wardrobe_inside(b, lod):
     # Top shelf with three stacks of folded clothes.
     shelf_z = 1.64
     b.box(at(0, 0.01, shelf_z), (inner, d - 0.05, 0.02), paint("cream"), 0.003, 1)
-    for x, tones in ((-0.25, ("denim", "white", "teal")), (0.0, ("white", "suit")), (0.24, ("teal", "denim", "white"))):
+    for x, tones in ((-0.25, ("denim", "white", "suit")), (0.0, ("white", "suit")), (0.24, ("cream", "denim", "white"))):
         z = shelf_z + 0.01
         for i, tone in enumerate(tones[:1] if lod else tones):
             b.box(at(x + (i % 2) * 0.008, 0.02, z + 0.022), (0.21, 0.26, 0.044), paint(tone))
@@ -473,13 +545,11 @@ def make_wardrobe_inside(b, lod):
     rail_z = 1.53
     b.tube(at(-inner / 2, 0.03, rail_z), at(inner / 2, 0.03, rail_z), 0.011, 0.011, paint("mustard"), sides)
     hanging = (
-        (-0.30, "suit", 0.80, 0.08),  # blazer
-        (-0.21, "suit", 0.92, 0.05),  # suit trousers
-        (-0.11, "white", 0.70, 0.09),  # hoodie
-        (-0.01, "white", 0.62, 0.05),  # tee
-        (0.08, "denim", 0.86, 0.05),  # jeans
-        (0.18, "teal", 0.72, 0.06),  # pyjama top
-        (0.27, "teal", 0.88, 0.05),  # pyjama trousers
+        (-0.27, "suit", 0.80, 0.08),  # blazer
+        (-0.14, "suit", 0.92, 0.05),  # suit trousers
+        (0.00, "white", 0.70, 0.09),  # hoodie
+        (0.13, "white", 0.62, 0.05),  # tee
+        (0.26, "denim", 0.86, 0.05),  # jeans
     )
     for x, tone, length, thick in hanging:
         top = rail_z - 0.07
@@ -488,7 +558,7 @@ def make_wardrobe_inside(b, lod):
             b.box(at(x, 0.03, top - 0.006), (0.012, 0.36, 0.012), paint("wood_dark"))
         b.box(at(x, 0.03, top - 0.012 - length / 2), (thick, 0.34, length), paint(tone))
 
-    # Shoes on the floor: dress shoes, sneakers, and slippers.
+    # Shoes on the floor: dress shoes, tan sneakers, and white sneakers.
     for x, tone in () if lod else ((-0.27, "suit"), (-0.02, "tan"), (0.23, "white")):
         for dx in (-0.045, 0.045):
             b.box(at(x + dx, -0.02, 0.10 + t + 0.03), (0.075, 0.24, 0.06), paint(tone))
@@ -696,12 +766,67 @@ def add_light(scene, name, kind, location, energy, color, target=None, **setting
     scene.collection.children["bake_only"].objects.link(obj)
 
 
+def pack(size):
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=3.0 / size)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def widen_slivers(objects, size, pixels=2.5):
+    """Faces thinner than a pixel or two are missed by the bake and show as black lines, mostly on
+    the small phone atlas. Stretches each one, across its length, to a width the bake can hit."""
+    least, count = pixels / size, 0
+    for obj in objects:
+        uv = obj.data.uv_layers["UVMap"].data
+        for poly in obj.data.polygons:
+            loops = list(poly.loop_indices)
+            points = [uv[i].uv.copy() for i in loops]
+            edges = [points[i] - points[i - 1] for i in range(len(points))]
+            along = max(edges, key=lambda e: e.length)
+            along = along.normalized() if along.length > 1e-9 else Vector((1.0, 0.0))
+            center = sum(points, Vector((0.0, 0.0))) / len(points)
+            moved = False
+            for axis in (along, Vector((-along.y, along.x))):
+                spread = [(q - center).dot(axis) for q in points]
+                width = max(spread) - min(spread)
+                if 1e-9 < width < least * 0.98:
+                    grow = least / width - 1
+                    points = [q + axis * (d * grow) for q, d in zip(points, spread)]
+                    moved = True
+            if moved:
+                count += 1
+                for i, q in zip(loops, points):
+                    uv[i].uv = q
+    print("SLIVERS widened", count)
+    return count
+
+
+def count_black(objects, image):
+    """Faces whose middle is black in the finished atlas, which means the bake missed them."""
+    size = image.size[0]
+    pixels = np.empty(size * size * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    light = pixels.reshape(size, size, 4)[:, :, :3].max(axis=2)
+    found = {}
+    for obj in objects:
+        uv = obj.data.uv_layers["UVMap"].data
+        for poly in obj.data.polygons:
+            middle = sum((uv[i].uv for i in poly.loop_indices), Vector((0.0, 0.0))) / len(poly.loop_indices)
+            x, y = (min(size - 1, max(0, int(c * size))) for c in middle)
+            if light[y, x] < 0.02:
+                found[obj.name] = found.get(obj.name, 0) + 1
+    print("BLACK faces", image.name, found)
+    return found
+
+
 def unwrap(objects, size):
     """One shared atlas. Detail near the camera gets more pixels than unseen walls."""
     weight = {
         "laptop": 3.6, "desk_lamp": 2.6, "desk": 1.9, "bookshelf": 1.9, "bed": 1.3, "room_shell": 1.0,
         "guitar_body": 2.3, "guitar_stand": 1.3, "wardrobe": 1.2, "chair": 1.7,
-        "sketchbook": 3.2, "currently_stack": 2.4, "picture_frame": 2.8,
+        "sleep_cover": 0.9, "sketchbook": 3.2, "currently_stack": 2.4, "picture_frame": 2.8,
     }
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
@@ -743,11 +868,12 @@ def unwrap(objects, size):
                 elif 0 < height < 0.08 * width:
                     for i in loops:
                         uv[i].uv.y = cy + (uv[i].uv.y - cy) * (0.08 * width / height)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=3.0 / size)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    pack(size)
+    # Only the small phone atlas needs this. On the 1024 px one it costs sharpness for nothing.
+    # Widening makes the atlas a little fuller and so everything a little smaller, hence twice.
+    for _ in range(2 if size <= 512 else 0):
+        if widen_slivers(objects, size):
+            pack(size)
 
 
 def bake(scene, objects, image, samples):
@@ -863,6 +989,7 @@ def bake_set(scene, objects, atlas_name, size, atlas_dir, samples):
     image.filepath_raw, image.file_format = f"{atlas_dir}/{atlas_name}.png", "PNG"
     image.save()
     image.pack()
+    count_black(objects, image)
     return image
 
 
@@ -881,10 +1008,14 @@ def build_version(scene, with_lamp, lod, atlas_dir, samples):
     solid = [
         make_shell(col, suffix, lod), make_desk(col, suffix, lod), make_laptop(col, suffix, lod),
         make_bed(col, suffix, lod), make_bookshelf(col, suffix, lod), make_picture_frame(col, suffix, lod),
-        *make_guitar(col, suffix, lod), *make_wardrobe(col, suffix, lod), make_chair(col, suffix, lod), *make_desk_items(col, suffix, lod),
+        *make_guitar(col, suffix, lod), *make_wardrobe(col, suffix, lod), *make_chair(col, suffix, lod), *make_desk_items(col, suffix, lod),
     ]
     if with_lamp:
         solid += make_lamp(col, suffix, lod)
+    cover = make_sleep_cover(col, suffix, lod)
+    solid.append(cover)
+    place([o for o in solid if o.name.startswith(("bookshelf", "currently"))], SHELF, SHELF_AT, SHELF_ROT)
+    place([o for o in solid if o.name.startswith("wardrobe")], WARDROBE, WARDROBE_AT, WARDROBE_ROT)
     bpy.context.view_layer.update()
     counts = {o.name: triangles(o) for o in [sky, *solid]}
     if not samples:
@@ -892,7 +1023,8 @@ def build_version(scene, with_lamp, lod, atlas_dir, samples):
 
     # The doors bake closed, but light passes through them, so the inside is lit when the site
     # swings them open. Baking them open tinted the doors green from the wall beside them.
-    doors = [o for o in solid if o.name.startswith("wardrobe_door") or o.name.startswith("wardrobe_handle")]
+    # The raised blanket must not shade the made bed under it either.
+    doors = [o for o in solid if o.name.startswith(("wardrobe_door", "wardrobe_handle", "sleep_cover"))]
     for door in doors:
         door.visible_shadow = door.visible_diffuse = door.visible_glossy = door.visible_transmission = False
     room_image = bake_set(scene, solid, "room_atlas" + suffix, 512 if lod else 1024, atlas_dir, samples)
@@ -925,6 +1057,7 @@ def add_preview_rig(scene):
 
     camera("cam_front", (0, -1.55, 1.5), pitch=-14)
     camera("cam_laptop", (DESK_X, 0.40, 1.4), pitch=-14)
+    bpy.data.objects["sleep_cover"].hide_render = True
     camera("cam_wardrobe", (-0.2, -0.6, 1.5), target=(-1.35, 1.3, 0.95))
     camera("cam_three_quarter", (1.45, -0.75, 1.55), target=(-0.15, 1.35, 0.75))
 
@@ -943,6 +1076,7 @@ def add_preview_rig(scene):
             b.box((front - 0.005 - 0.0725, y - thick / 2, board + BOARD + tall / 2), (0.145, thick, tall), paint("cream"))
             book = b.finish()
             assign(book, unlit("mat_ref_book", color=PALETTE[tones[(i + level * 3) % len(tones)]]))
+            place([book], SHELF, SHELF_AT, SHELF_ROT)
             y -= thick + 0.002
 
     # A 14 cm pen checks the scale. It is never exported.

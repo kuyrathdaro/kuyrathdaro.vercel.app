@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { OBJECT_IDS, OBJECTS, type ObjectId } from './views'
+import { CHAIR_SPOT, OBJECT_IDS, OBJECTS, WARDROBE_SPOT, type ObjectId, type RoomObject, type SpotId } from './views'
 
 /** How close (in meters, on the floor) the character must be to an object to use it. */
 const REACH = 0.6
@@ -8,12 +8,21 @@ type Standing = { x: number; z: number; heading: number }
 
 /** The nearest point of an object's floor footprint to (x, z). */
 function nearestPoint(id: ObjectId, x: number, z: number) {
-  const [px, , pz] = OBJECTS[id].position
-  const [sx, , sz] = OBJECTS[id].size
+  const { position, size, floor }: RoomObject = OBJECTS[id]
+  const area = floor ?? { x: position[0], z: position[2], width: size[0], depth: size[2] }
   return {
-    x: MathUtils.clamp(x, px - sx / 2, px + sx / 2),
-    z: MathUtils.clamp(z, pz - sz / 2, pz + sz / 2),
+    x: MathUtils.clamp(x, area.x - area.width / 2, area.x + area.width / 2),
+    z: MathUtils.clamp(z, area.z - area.depth / 2, area.z + area.depth / 2),
   }
+}
+
+const AT_SPOT = 0.06
+
+/** The use spot the character stands on, if any. */
+export function spotAt(x: number, z: number): SpotId | null {
+  const near = (spot: { x: number; z: number }) => Math.hypot(x - spot.x, z - spot.z) < AT_SPOT
+  if (near(WARDROBE_SPOT)) return 'wardrobe'
+  return near(CHAIR_SPOT) ? 'laptop' : null
 }
 
 /**

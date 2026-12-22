@@ -27,7 +27,7 @@ SKIN = "mat_skin"
 # Budgets, in triangles, for each new part.
 HAND_TRIS = 760  # per hand; the old pair was 1,552
 EAR_TRIS = 260  # per ear
-NOSE_TRIS = 300
+NOSE_TRIS = 760  # 300 left it faceted, with slivers that baked as specks
 
 # Landmarks measured on the current model (Blender axes: +X is the character's left, -Y front, +Z up).
 EYE_Z = 1.431  # middle of the irises
@@ -226,7 +226,7 @@ def build_nose(col, face_bvh):
     # Anchor: sunk into the face so the nose grows out of it.
     add_sphere(bm, (0, tip_face + 0.004, (root_z + base_z) / 2), 1.0, (0.017, 0.008, 0.040))
 
-    return fuse("fix_nose", bm, voxel=0.0010, smooth=0.7, smooth_iterations=7, tris=NOSE_TRIS, col=col)
+    return fuse("fix_nose", bm, voxel=0.0010, smooth=0.7, smooth_iterations=16, tris=NOSE_TRIS, col=col)
 
 
 # ---------------------------------------------------------------- head without the old nose and ears

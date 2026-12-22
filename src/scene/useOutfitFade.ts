@@ -14,7 +14,7 @@ export function showOutfit(root: Object3D, id: string) {
   })
 }
 
-function characterMaterials(root: Object3D) {
+export function characterMaterials(root: Object3D) {
   const materials = new Set<Material>()
   root.traverse((object) => {
     if (object instanceof Mesh) for (const material of [object.material].flat()) materials.add(material)
@@ -23,10 +23,11 @@ function characterMaterials(root: Object3D) {
 }
 
 /** Body and outfits share one material, so the whole character fades, not one mesh. */
-function setOpacity(materials: Material[], opacity: number) {
+export function setOpacity(materials: Material[], opacity: number) {
   const fading = opacity < 1
   for (const material of materials) {
     material.opacity = opacity
+    material.visible = opacity > 0
     if (material.transparent !== fading) {
       material.transparent = fading
       material.needsUpdate = true

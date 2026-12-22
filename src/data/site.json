@@ -12,7 +12,7 @@
     { "id": "bookshelf", "action": "Pick a book", "title": "Want to read", "summary": "The books on the shelf" },
     { "id": "currently", "action": "See what is on now", "title": "Currently", "summary": "Reading, listening, and learning" },
     { "id": "wardrobe", "action": "Open the wardrobe", "title": "Wardrobe", "summary": "What the character wears" },
-    { "id": "guitar", "action": "Look at the guitar", "title": "The guitar", "summary": "What is being practiced" },
-    { "id": "bed", "action": "Check the bed", "title": "The bed", "summary": "A short note about sleep" }
+    { "id": "guitar", "action": "Play the guitar", "title": "The guitar", "summary": "What is being practiced" },
+    { "id": "bed", "action": "Go to sleep", "title": "The bed", "summary": "A short note about sleep" }
   ]
 }

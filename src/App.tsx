@@ -2,15 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Loader } from './components/Loader'
 import { Panel } from './components/Panel'
 import { SceneBoundary } from './components/SceneBoundary'
+import { GuitarStrings } from './components/scenes/GuitarStrings'
+import { LaptopScreen, type LaptopTab } from './components/scenes/LaptopScreen'
+import { Notebook } from './components/scenes/Notebook'
+import { ObjectScene } from './components/scenes/ObjectScene'
+import { ShelfWall } from './components/scenes/ShelfWall'
 import { SectionContent } from './components/SectionContent'
 import { WardrobeMenu } from './components/WardrobeMenu'
 import site from './data/site.json'
-import notes from './data/notes.json'
 import { useComfort } from './hooks/useComfort'
 import { useDayNight } from './hooks/useDayNight'
 import { useOutfit } from './hooks/useOutfit'
 import { useRoomLoad } from './hooks/useRoomLoad'
-import { hasCloseView, type ObjectId, type ViewName } from './scene/views'
+import type { ObjectId } from './scene/views'
 
 const Scene = lazy(() => import('./scene/Scene'))
 
@@ -30,77 +34,61 @@ export default function App() {
   const { status, progress, models, lowPower, markReady, fail, retry } = useRoomLoad()
   const showScene = status === 'loading' || status === 'ready'
   const [held, setHeld] = useState(false)
-  // The panel and the camera are separate: the list opens a panel without moving the camera.
+  /** What the character uses, or the section open on the plain page. */
   const [openId, setOpenId] = useState<ObjectId | null>(null)
-  const [view, setView] = useState<ViewName>('overview')
-  const [bookId, setBookId] = useState<string | null>(null)
+  /** The object whose own scene is on screen, once the camera is there. */
+  const [sceneId, setSceneId] = useState<ObjectId | null>(null)
+  const [laptopTab, setLaptopTab] = useState<LaptopTab>('experiments')
   // The outfit shown while browsing the wardrobe. It is kept only when the visitor wears it.
   const [trying, setTrying] = useState<string | null>(null)
-  // Turning the lamp to day shows a short tip in place of the About note.
-  const [tipAsked, setTipAsked] = useState(false)
-  const showTip = openId === 'lamp' && tipAsked && !night
+  // The controls hint is shown until the first move.
+  const [moved, setMoved] = useState(false)
   const returnFocusTo = useRef<ObjectId | null>(null)
   const menu = useRef<HTMLElement>(null)
 
-  const open = useCallback((id: ObjectId, book: string | null = null) => {
-    setOpenId(id)
-    setBookId(book)
-    setTrying(null)
-    setTipAsked(false)
-  }, [])
-
   const goBack = useCallback(() => {
     setOpenId(null)
-    setBookId(null)
     setTrying(null)
-    setView('overview')
   }, [])
 
-  // Using an object (E or Use next to it) opens its section; using it again closes it.
+  // Using an object (E or Use next to it) goes to its scene; using it again on the way turns back.
   const onSelect = useCallback(
-    (id: ObjectId, book?: string) => {
-      // The lamp is a switch, so a second click turns it back instead of closing the panel.
+    (id: ObjectId) => {
+      setMoved(true)
       if (id === 'lamp') {
-        open(id)
-        setTipAsked(night)
         setNight(!night)
         return
       }
-      const another = book !== undefined && book !== bookId
-      const alreadyThere = hasCloseView(id) ? view === id : openId === id
-      if (alreadyThere && !another) {
-        goBack()
-        return
-      }
-      open(id, book)
-      if (hasCloseView(id)) setView(id)
+      if (id === 'laptop') setLaptopTab('experiments')
+      setTrying(null)
+      setOpenId(openId === id ? null : id)
     },
-    [view, openId, bookId, night, setNight, open, goBack],
+    [openId, night, setNight],
   )
 
-  // Walking away from an open card closes it, like leaving a menu in a game.
   const onWalk = useCallback(() => {
-    if (openId) goBack()
-  }, [openId, goBack])
+    setMoved(true)
+    goBack()
+  }, [goBack])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && (openId || view !== 'overview')) goBack()
+      if (event.key === 'Escape' && openId) goBack()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [openId, view, goBack])
+  }, [openId, goBack])
 
   useEffect(() => {
-    if (openId || !returnFocusTo.current) return
+    if (openId || sceneId || !returnFocusTo.current) return
     const selector = `[data-section="${returnFocusTo.current}"]`
     menu.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
     returnFocusTo.current = null
-  }, [openId])
+  }, [openId, sceneId])
 
-  // In the 3D room the wardrobe is a game-style dressing room over the view, not a card.
-  const dressing = showScene && openId === 'wardrobe'
-  const section = dressing ? undefined : SECTIONS.find(({ id }) => id === openId)
+  // Without the 3D room, a section opens on the page. In the room it is a scene of its own.
+  const section = showScene ? undefined : SECTIONS.find(({ id }) => id === openId)
+  const inScene = showScene ? sceneId : null
 
   const nightButton = (
     <button type="button" aria-pressed={night} onClick={() => setNight(!night)}>
@@ -109,7 +97,7 @@ export default function App() {
   )
 
   return (
-    <div className="layout" data-scene={showScene} data-instant={instant} data-hud={dressing}>
+    <div className="layout" data-scene={showScene} data-instant={instant} data-in-scene={inScene !== null}>
       <div className="stage">
         <div className="view">
           {showScene && models && (
@@ -117,18 +105,17 @@ export default function App() {
               <Suspense fallback={null}>
                 <Scene
                   models={models}
-                  view={view}
                   instant={instant}
                   held={held}
                   night={night}
                   active={openId}
                   outfit={trying ?? outfit}
                   lowPower={lowPower}
-                  canWalk={!dressing}
                   touch={TOUCH}
                   onReady={markReady}
                   onUse={onSelect}
                   onWalk={onWalk}
+                  onScene={setSceneId}
                 />
               </Suspense>
             </SceneBoundary>
@@ -146,7 +133,7 @@ export default function App() {
               alt={site.roomDescription}
             />
           )}
-          {dressing && (
+          {inScene === 'wardrobe' && (
             <WardrobeMenu
               worn={outfit}
               trying={trying ?? outfit}
@@ -157,6 +144,29 @@ export default function App() {
               }}
               onBack={goBack}
             />
+          )}
+          {inScene === 'laptop' && (
+            <ObjectScene id="laptop" label="Laptop" onExit={goBack}>
+              <LaptopScreen tab={laptopTab} onTab={setLaptopTab} />
+            </ObjectScene>
+          )}
+          {inScene === 'sketchbook' && (
+            <ObjectScene id="sketchbook" label="Sketchbook" onExit={goBack}>
+              <Notebook />
+            </ObjectScene>
+          )}
+          {(inScene === 'bookshelf' || inScene === 'currently') && (
+            <ObjectScene id="bookshelf" label="Bookshelf" onExit={goBack}>
+              <ShelfWall />
+            </ObjectScene>
+          )}
+          {inScene === 'guitar' && (
+            <ObjectScene id="guitar" label="Guitar" onExit={goBack}>
+              <GuitarStrings />
+            </ObjectScene>
+          )}
+          {inScene === 'bed' && (
+            <ObjectScene id="bed" label="Asleep in the bed" exitLabel="Wake up" onExit={goBack} />
           )}
         </div>
         {!showScene && (
@@ -183,29 +193,31 @@ export default function App() {
         )}
       </div>
 
+      {showScene && (
+        <header className="name-tag">
+          <h1>{site.title}</h1>
+          <p data-hidden={moved || openId !== null}>{TOUCH ? site.touchHint : site.hint}</p>
+        </header>
+      )}
+
       <main id="content" tabIndex={-1} data-open={Boolean(section)}>
         {section ? (
           <Panel
-            key={`${section.id}-${showTip}`}
-            title={showTip ? notes.lampTip.title : section.title}
+            key={section.id}
+            title={section.title}
             onBack={goBack}
           >
-            {showTip ? (
-              <p className="note">{notes.lampTip.text}</p>
-            ) : (
-              <SectionContent
-                id={section.id}
-                bookId={bookId}
-                outfit={outfit}
-                onPickOutfit={setOutfit}
-              />
-            )}
+            <SectionContent id={section.id} bookId={null} outfit={outfit} onPickOutfit={setOutfit} />
           </Panel>
         ) : (
           <>
-            <h1>{site.title}</h1>
-            <p>{showScene ? (TOUCH ? site.touchHint : site.hint) : site.intro}</p>
-            {/* Beside the 3D room this list stays out of sight until a keyboard reaches it. */}
+            {!showScene && (
+              <>
+                <h1>{site.title}</h1>
+                <p>{site.intro}</p>
+              </>
+            )}
+            {/* Over the 3D room this list stays out of sight until a keyboard reaches it. */}
             <nav aria-label="Sections" ref={menu}>
               {SECTIONS.map(({ id, title, summary }) => (
                 <button
@@ -215,7 +227,9 @@ export default function App() {
                   data-section={id}
                   onClick={() => {
                     returnFocusTo.current = id
-                    open(id)
+                    // About lives on the laptop, because the lamp itself is only a switch.
+                    setLaptopTab(id === 'lamp' ? 'about' : 'experiments')
+                    setOpenId(showScene && id === 'lamp' ? 'laptop' : id)
                   }}
                 >
                   <strong>{title}</strong>

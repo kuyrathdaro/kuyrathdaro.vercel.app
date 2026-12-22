@@ -48,12 +48,13 @@ Phone LOD versions are named with a `_lod1` suffix. These numbers are starting p
 ## Room layout (reference)
 - Room is a closed box: four walls, a floor, a ceiling, and one window.
 - Desk is the focal point, facing the camera, slightly left of center to leave room for the guitar.
-- Chair at the desk, turned a little. Its back stays low enough that it does not hide anything on the desk.
+- Gaming chair centered in front of the laptop, square to the desk. Its back stops at about 1 m, so the laptop screen stays in view.
 - Bed along the right wall, low and simple, with the headboard against the back wall under the window.
-- Wardrobe in the back-left corner, doors facing the camera. The character stands partly in front of it.
+- Wardrobe against the left wall (X -2.0 to -1.49, Y 0.0 to 0.84), doors facing into the room.
 - Guitar on a stand by the window, in the gap between the desk and the bed. The desk must not hide it from the camera. Leave standing room in front of it.
 - Keep a clear walking path, about 0.5 m wide, from the character to the guitar, chair, wardrobe, and bed. The character passes in front of the chair and stays behind y = 0.
-- Tall bookshelf on the floor against the left wall (X -2.0 to -1.72, Y -0.07 to 0.51, 1.85 m high; 0.76 m in front of the wardrobe), with books as instanced boxes on the third and fourth boards. It must stay in front of the wardrobe (Y below about 0.88), so the left wardrobe door clears it at 75 degrees.
+- Tall bookshelf against the back wall, left of the desk (X -1.74 to -1.16, 1.85 m high), facing the camera, with books as instanced boxes on the third and fourth boards. `build_room.py` still models both at their old spots and `place()` moves them, so change `SHELF_AT` and `WARDROBE_AT`.
+- `sleep_cover` is the blanket raised over a lying body. The site hides it until the character sleeps.
 - Picture frame on the back wall above the desk (center -0.14, 1.79, 1.56; 0.66 x 0.48 m), with a placeholder painting built from simple shapes.
 - Anything the visitor can click must be inside the fixed camera view. The foot of the bed and the front half of the room are not.
 - Lamp on the desk.
@@ -84,7 +85,7 @@ The site moves the character around the room. The clips only move the body.
 | `type` | hands on the laptop keys, loops cleanly | under 3 seconds per loop |
 | `wardrobe_open` | takes both handles and opens the doors wide, to about 75 degrees | about 1.5 seconds (the doors take at least 0.8 seconds) |
 | `bed_sit` | turns and sits on the edge of the bed | about 1.5 seconds |
-| `bed_sleep` | swings the legs up, lies back on the pillow, and holds still (worn with `outfit_sleep`) | about 2 seconds |
+| `bed_sleep` | swings the legs up, lies back on the pillow, and holds still | about 2 seconds |
 
 Clip rules:
 - Work in a copy of `character.blend` until the result is approved. Never edit the original directly.
@@ -96,18 +97,19 @@ Clip rules:
 - Keep the same 28 bones. Ask before adding any.
 
 Objects the character uses:
-- They stay in `room.glb` as separate meshes, each with its origin where it is held or turns: `guitar_body`, `wardrobe_door_left`, `wardrobe_door_right`. The guitar stand and the chair stay in place.
+- They stay in `room.glb` as separate meshes, each with its origin where it is held or turns: `guitar_body`, `wardrobe_door_left`, `wardrobe_door_right`. The guitar stand and `chair_base` stay in place; the site swivels `chair_seat` on it.
 - The site attaches the guitar to the hand bone while it is held, so it is never modeled twice.
 - Moving objects must not leave a shadow behind. Bake the room shell and the stand without the guitar, and give the guitar a soft shadow of its own.
 - The wardrobe has a finished inside (`make_wardrobe_inside` in `build_room.py`): back panel, shelf with folded clothes, rail with the outfits hanging side-on, and shoes. Plain boxes without bevels, to stay within the wardrobe budget. The phone version drops the hangers and shoes and keeps one folded piece per stack.
-- Turn the chair about 35 to 40 degrees (16 degrees now) in `build_room.py` and rebuild the room, so the seated character is seen from the side. Check that the knees fit under the desk, and that part of the screen stays in view.
+- If the chair moves (`CHAIR` in `build_room.py`), change `SEAT` and `CHAIR_SPOT` in `src/scene/views.ts` too.
+- Sitting and typing are made in code (`src/scene/useActing.ts` and `reachKeys.ts`), so the `chair_sit` and `type` clips are not needed.
 - For sleeping, the head lies on the pillow with the face toward the camera. The blanket must be its own mesh with a second shape that covers a lying body. The character needs a closed-eyes shape, because the face has no eye bones.
 - The seat and mattress heights must suit the character: about 0.45 m for the chair and 0.43 m for the bed.
 
 ## Outfits
 - Body and each outfit are separate meshes on the same armature.
 - All outfits must be weighted to the same bones, at the same scale and origin.
-- Name outfit meshes with the prefix `outfit_`. The outfits are `outfit_work` (the default), `outfit_hoodie`, `outfit_casual`, and `outfit_sleep`. Only the default outfit is visible on export.
+- Name outfit meshes with the prefix `outfit_`. The outfits are `outfit_work` (the default), `outfit_hoodie`, and `outfit_casual`. Only the default outfit is visible on export.
 - Keep outfits on a shared color atlas where possible.
 - Only one outfit is visible at a time, so count the body plus the largest outfit against the character budget, not the sum of all outfits.
 - Check each outfit in every animation. Sitting bends the hips the most, so check jackets and long tops there first.
@@ -119,30 +121,27 @@ Objects the character uses:
 | `outfit_work` (default) | black suit: blazer over a black tee, dark pants (the original look) | black leather, dark brown sole | about 19,600 |
 | `outfit_hoodie` | off-white zip hoodie: hood lying down, dark drawstrings, front pocket, ribbed cuffs and hem; dark pants | white sneakers, red sole | about 20,900 |
 | `outfit_casual` | white short-sleeve tee with bare forearms; blue jeans with rolled cuffs | tan suede sneakers, cream sole | about 19,500 |
-| `outfit_sleep` | dusty teal pyjamas: button-up top with cream piped collar, cuffs, and chest pocket; matching trousers with piped ankles | cream felt slippers, soft grey sole | about 21,300 |
 
 - The base body keeps the head, hair, face, and hands. Each outfit swaps the parts it needs: the top always, and the pants and shoes where they differ. Hidden base parts are listed in `OUTFIT_HIDES` in the build script.
-- The largest outfit (sleep) brings the character to about 21,300 triangles. That is within the 20,000 to 25,000 budget.
 - All tops reuse the blazer's torso and arms, and the pants and shoes reuse the base shapes, so everything fits the body and the 28 bones exactly.
 - Shoes keep the same shape in every outfit and only change color, so the feet and the walk cycle stay the same.
-- Palette: black suit, white hoodie, white tee with blue jeans, teal pyjamas. The red soles on the hoodie sneakers are the only strong accent.
-- `outfit_sleep` is only for the bed action and is not offered in the wardrobe. The character changes into it before lying down and back on waking. The slippers stay on for now. Bare feet would need new foot meshes, so ask before adding them.
+- Palette: black suit, white hoodie, white tee with blue jeans. The red soles on the hoodie sneakers are the only strong accent.
 
 ### How the outfits are built
 - `blender/source/build_outfits.py` builds every outfit from the loose parts in the `character` collection. Change the script and run it again: it deletes and rebuilds the `outfit_*` collections.
-- `show_outfit("work" | "hoodie" | "casual" | "sleep" | "final")` shows one outfit in the viewport and in renders. The outfits share one position, so only one can be visible at a time. To call it without rebuilding, paste this into Blender's Python console: `SKIP_BUILD = True; exec(open(r"D:/workspace/personal/kuyrathdaro.vercel.app/blender/source/build_outfits.py").read()); show_outfit("casual")`
+- `show_outfit("work" | "hoodie" | "casual" | "final")` shows one outfit in the viewport and in renders. The outfits share one position, so only one can be visible at a time. To call it without rebuilding, paste this into Blender's Python console: `SKIP_BUILD = True; exec(open(r"D:/workspace/personal/kuyrathdaro.vercel.app/blender/source/build_outfits.py").read()); show_outfit("casual")`
 - Run it in the working copy, `blender/source/character_outfits_wip.blend`, never in `character.blend`, until the outfits are approved.
 - Cuffs, hems, the zip, and the pockets are fitted to the real cloth surface by ray casts, so they follow its shape. The short tee sleeves are cut with a plane halfway down the upper arm, and the bare forearms are the lower sleeves shrunk onto the arm bones.
-- Review stills: `blender/previews/outfits_front.png`, `outfits_three_quarter.png`, and `outfits_shoes.png` (a close-up of the feet). Each one shows work, hoodie, casual, and sleep from left to right.
+- Review stills: `blender/previews/outfits_front.png`, `outfits_three_quarter.png`, and `outfits_shoes.png` (a close-up of the feet). Each one shows work, hoodie, and casual from left to right.
 - Rigging: `rig_all()` in the build script copies the skin weights of the original rigged body (`character_body_old`) onto every loose part and outfit part (nearest point on the body, at most 4 bones per vertex), then binds it to `character_rig`. Run it again after every rebuild. `blender/previews/outfits_poses.png` shows each outfit in idle, wave, and point.
 - Generated parts (cuffs, hems, pockets) are given outward-facing normals, and the zip strip faces forward. Faces pointing inward bake black.
 
 ### Export (build_character_export.py)
 `blender/source/build_character_export.py` turns the rigged design parts into the files the site loads. Run these steps in order, after `build_outfits.py` has run (with `SKIP_BUILD = True` if nothing changed) and `rig_all()` is done:
 
-1. `build_export_meshes()`: joins the parts into five meshes. `character_body` is the head, hair, face, and hands, with the `smile` shape key copied from the old body and set to 0. `outfit_work`, `outfit_hoodie`, `outfit_casual`, and `outfit_sleep` are one mesh each, with their own pants and shoes.
+1. `build_export_meshes()`: joins the parts into four meshes. `character_body` is the head, hair, face, and hands, with the `smile` shape key copied from the old body and set to 0. `outfit_work`, `outfit_hoodie`, and `outfit_casual` are one mesh each, with their own pants and shoes.
 2. `unwrap()`: smart-projects all five meshes onto one shared UV layout (`uv_atlas`), with a 0.012 island margin so white clothes show no dark bleed.
-3. `bake_one(...)` for each mesh, or `bake_all()`: a Cycles diffuse bake with the preview lights, 256 samples, and a 6 px margin, into `character_atlas` (1024 px, saved as `blender/source/character_atlas.png`). Each outfit is baked with only the body and that outfit visible, so outfits do not shadow each other.
+3. `bake_all()` (it ends with `_borrow_colors()`, which gives faces too small for the atlas the color of a healthy neighbor, so they do not show as specks), or `bake_one(...)` for each mesh: a Cycles diffuse bake with the preview lights, 256 samples, and a 6 px margin, into `character_atlas` (1024 px, saved as `blender/source/character_atlas.png`). Each outfit is baked with only the body and that outfit visible, so outfits do not shadow each other.
 4. `finish_materials()`: gives every mesh the single `mat_character` material with the atlas.
 5. `build_lod1()`: decimated copies at 38% for the phone, sharing the same UVs, with a 512 px copy of the atlas (`character_atlas_512.png`). The phone version has no smile shape key, as before.
 6. `export_all()`: writes `public/models/character.glb` and `character_lod1.glb` (rig, body, four outfits, the idle, wave, and point clips, Draco, and WebP). It sets the real selection, because the glTF exporter ignores a context override.
@@ -153,8 +152,8 @@ Results (2026-12-21):
 
 | File | Size | Budget | Body + largest outfit (triangles) |
 |---|---|---|---|
-| `character.glb` | 565 KB | under 2 MB | 12,340 + 9,032 (sleep) = about 21,400 |
-| `character_lod1.glb` | 288 KB | under 1 MB | 4,688 + 3,432 (sleep) = about 8,100 |
+| `character.glb` | 496 KB | under 2 MB | 12,236 + 8,368 (hoodie, the largest) = about 20,600 |
+| `character_lod1.glb` | 247 KB | under 1 MB | 4,648 + 3,178 (hoodie) = about 7,800 |
 
 - Previews of the exported, baked look: `blender/previews/outfits_export.png` and `outfits_export_lod1.png`.
 - The site shows `outfit_work` and hides the other outfits on load (`src/scene/Character.tsx`). Outfits are switched in the site's dressing room menu (see PLAN.md, Wardrobe).
@@ -167,12 +166,12 @@ Only the `character_export` collection (or `character_export_lod1` for the phone
 
 | Collection | Contents | Exported |
 |---|---|---|
-| `character_export` | `character_body` (head, hair, face, hands) and `outfit_work`, `outfit_hoodie`, `outfit_casual`, `outfit_sleep`, baked into the atlas | yes, to `character.glb` |
-| `character_export_lod1` | the same five meshes with the `_lod1` suffix | yes, to `character_lod1.glb` |
+| `character_export` | `character_body` (head, hair, face, hands) and `outfit_work`, `outfit_hoodie`, `outfit_casual`, baked into the atlas | yes, to `character.glb` |
+| `character_export_lod1` | the same four meshes with the `_lod1` suffix | yes, to `character_lod1.glb` |
 | `character_final` | `character_rig` (28 bones, exported with both files) and `character_body_old`, the original joined body, which is the source of the skin weights | rig only |
 | `character_lod1` | `character_body_lod1_old`, the original phone body | no |
 | `character` | the loose source parts (head, hair, eyes, blazer, pants, shoes) | no |
-| `outfit_work`, `outfit_hoodie`, `outfit_casual`, `outfit_sleep` | rigged outfit design parts (`outfit_work` holds only the dress shoes) | no, joined into the export meshes |
+| `outfit_work`, `outfit_hoodie`, `outfit_casual` | rigged outfit design parts (`outfit_work` holds only the dress shoes) | no, joined into the export meshes |
 | `preview_only` | preview cameras (`cam_front`, `cam_three_quarter`, `cam_head`, `cam_scale`, `wip_cam_back`), `preview_sun`, `preview_rim`, and `preview_disc` | no |
 | `scale_reference` | `ref_desk_74cm` and `ref_mug_9cm` | no |
 
@@ -192,7 +191,7 @@ Only the `character_export` collection (or `character_export_lod1` for the phone
 - **Guitar:** a simple body, neck, and a few strings. Keep the stand separate or simple.
 - **Bookshelf:** a tall floor shelf with plain boards, storage boxes, and a small plant, all baked. Books are separate instanced boxes with spine colors, drawn by the site. Use shared spine textures, not cover art.
 - **Picture frame:** `picture_frame` in `room.glb`, part of the shared atlas. The painting is a placeholder made from simple shapes; swap it only for art the owner confirms.
-- Thin bevels: a face that unwraps thinner than about a pixel bakes black. `unwrap()` widens such slivers on the wardrobe doors; extend that rule if another object shows black lines. On the character, `bake_all()` bakes a second flat-color pass on a magenta background, fills every texel no face baked from its neighbors, and keeps each texel at least 45% of its flat color (`SHADOW_FLOOR`). Overlapping parts (a panel laid over cloth, a nose pushed into the face) bake a dark crease: fuse them with a boolean or leave one out.
+- Thin bevels: a face that unwraps thinner than about a pixel bakes black. `unwrap()` widens such slivers on the wardrobe doors; the phone atlas is so small that `widen_slivers()` does this for every object there (not on desktop, where it blurs the rest). The build prints how many faces baked black; most of those are hidden undersides. On the character, `bake_all()` bakes a second flat-color pass on a magenta background, fills every texel no face baked from its neighbors, and keeps each texel at least 45% of its flat color (`SHADOW_FLOOR`). Overlapping parts (a panel laid over cloth, a nose pushed into the face) bake a dark crease: fuse them with a boolean or leave one out.
 - **Bed:** a base, a mattress, and a pillow. Flat or toon colors.
 
 ## Workflow for Claude Code

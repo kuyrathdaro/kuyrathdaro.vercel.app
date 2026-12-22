@@ -4,9 +4,9 @@ Run inside character_outfits_wip.blend (never the original character.blend):
     exec(open(r".../blender/source/build_outfits.py").read())
 
 Outfits: work (the existing black suit, made of the loose parts in `character`), hoodie
-(white zip hoodie), casual (white tee, bare forearms, blue jeans), sleep (pyjamas and slippers).
+(white zip hoodie), casual (white tee, bare forearms, blue jeans).
 It reuses the blazer torso and arms so every top lines up with the body and rig.
-Re-running deletes and rebuilds the outfit_hoodie, outfit_casual, and outfit_sleep collections.
+Re-running deletes and rebuilds the outfit_hoodie and outfit_casual collections.
 show_outfit("hoodie") etc. switches which outfit is visible in the viewport and in renders.
 Rigging, atlas bake, and export come in a later stage, after the designs are approved.
 """
@@ -37,9 +37,9 @@ FOREARM_DIR = {
 ARM_CHAIN_L = [Vector((0.169, 0.0, 1.103)), Vector((0.266, -0.002, 0.933)), Vector((0.337, -0.037, 0.748))]
 SLEEVE_CUT_T = 0.5  # short sleeve ends halfway down the upper arm
 
-# Palette: black suit, white hoodie, white tee with blue jeans, teal pyjamas.
+# Palette: black suit, white hoodie, white tee with blue jeans.
 # Shoes per outfit: suit = black leather / brown sole, hoodie = white sneakers / red sole
-# (the base shoes, and the only accent), casual = tan suede / cream sole, sleep = cream slippers.
+# (the base shoes, and the only accent), casual = tan suede / cream sole.
 COLORS = {
     "mat_hoodie": (0.780, 0.770, 0.735, 1),      # warm off-white
     "mat_hoodie_rib": (0.700, 0.690, 0.655, 1),
@@ -50,10 +50,6 @@ COLORS = {
     "mat_denim": (0.045, 0.095, 0.220, 1),       # mid blue jeans
     "mat_denim_light": (0.110, 0.190, 0.360, 1), # rolled cuff (inside of the denim)
     "mat_skin": None,                            # reuse the body's skin color as is
-    "mat_sleep": (0.090, 0.165, 0.185, 1),       # soft dusty teal pyjamas
-    "mat_piping": (0.863, 0.839, 0.791, 1),      # cream piping, same as the shoes
-    "mat_slipper": (0.700, 0.660, 0.600, 1),     # cream felt, matches the piping
-    "mat_slipper_sole": (0.300, 0.295, 0.290, 1),# soft grey
     "mat_suede_tan": (0.330, 0.190, 0.090, 1),   # casual: tan suede sneakers
     "mat_sole_cream": (0.800, 0.770, 0.700, 1),
     "mat_dress_shoe": (0.012, 0.012, 0.014, 1),  # black leather for the suit
@@ -64,7 +60,6 @@ COLORS = {
 OUTFIT_HIDES = {
     "work": ["character_shoes", "character_soles"],
     "casual": ["character_pants", "character_shoes", "character_soles"],
-    "sleep": ["character_pants", "character_shoes", "character_soles"],
 }
 
 
@@ -436,36 +431,6 @@ def build_work_extras():
     return col
 
 
-def build_sleep():
-    """Pyjamas for the bed action: button-up top with piped collar and cuffs, matching
-    trousers with piped ankles, and soft slippers in place of the sneakers."""
-    col = fresh_collection("outfit_sleep")
-    pj = material("mat_sleep")
-    piping = material("mat_piping")
-    copy_part("character_blazer", "outfit_sleep_top", col, pj)
-    copy_part("character_tee", "outfit_sleep_top_front", col, pj)
-    copy_part("character_tee_collar", "outfit_sleep_neck", col, pj)
-    copy_part("character_lapels", "outfit_sleep_collar", col, piping)
-    copy_part("character_buttons", "outfit_sleep_buttons", col, piping)
-    surface_patch("outfit_sleep_pocket", col, piping, 0.1, 1.02, 0.06, 0.06, lift=0.003)
-    surface_patch("outfit_sleep_pocket_fill", col, pj, 0.1, 1.018, 0.052, 0.052, lift=0.0045)
-    cuffs("outfit_sleep", col, piping, length=0.012, bulge=0.004)
-    hem("outfit_sleep", col, piping, height=0.012, bulge=0.004)
-
-    pants = copy_part("character_pants", "outfit_sleep_pants", col, pj)
-    low = [pants.matrix_world @ v.co for v in pants.data.vertices if v.co.z < 0.1]
-    for side, s in (("L", 1), ("R", -1)):
-        leg = [p for p in low if p.x * s > 0]
-        centre = sum(leg, Vector()) / len(leg)
-        bottom = min(p.z for p in leg)
-        fitted_band(f"outfit_sleep_ankle_{side}", col, piping, Vector((centre.x, centre.y, 0)),
-                    Vector((0, 0, 1)), bottom + 0.004, bottom + 0.016, 0.004, reach=0.12, seg=28,
-                    surface="character_pants")
-    copy_part("character_shoes", "outfit_sleep_slippers", col, material("mat_slipper"))
-    copy_part("character_soles", "outfit_sleep_slipper_soles", col, material("mat_slipper_sole"))
-    return col
-
-
 def _body_weights():
     """Per-vertex bone weights of the original rigged body (rest positions). After the export
     step runs, that body is renamed character_body_old, and character_body is the new head-only
@@ -528,7 +493,7 @@ def rig_all():
 def show_outfit(which):
     """View one outfit on the loose base body, in the viewport and in renders.
 
-    which: "work", "hoodie", "casual", "sleep", or "final" (back to the exported, baked character).
+    which: "work", "hoodie", "casual", or "final" (back to the exported, baked character).
     The outfits share one position, so only one can be shown at a time.
     """
     final = which == "final"
@@ -544,7 +509,7 @@ def show_outfit(which):
         hide = (ob.name in WORK_PARTS and which != "work") or ob.name in OUTFIT_HIDES.get(which, [])
         ob.hide_set(hide)
         ob.hide_render = hide
-    for key in ("work", "hoodie", "casual", "sleep"):
+    for key in ("work", "hoodie", "casual"):
         col = bpy.data.collections.get(f"outfit_{key}")
         if col:
             col.hide_viewport = col.hide_render = which != key
@@ -564,4 +529,3 @@ if not globals().get("SKIP_BUILD"):
     build_work_extras()
     build_hoodie()
     build_casual()
-    build_sleep()

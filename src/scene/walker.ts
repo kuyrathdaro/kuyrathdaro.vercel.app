@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { BODY_RADIUS, findPath, isFree, nearestFree, type Point } from './walkArea'
+import { findPath, isFree, nearestFree, roomAhead, type Point } from './walkArea'
 
 /** Calm walking pace, in meters per second. */
 const SPEED = 1
@@ -14,6 +14,12 @@ export const STEP = 0.25
 /** One full walk cycle (two steps) covers this many meters. */
 const STRIDE = 1.1
 const ARRIVED = 0.04
+/** The toes and heels are this far from the body, and a full step swings a foot this much further. */
+const TOES = 0.18
+const HEELS = 0.1
+const STEP_REACH = 0.28
+/** Looking this far ahead for furniture to walk along instead of into. */
+const PROBE = 0.05
 
 export type Direction = { x: number; z: number }
 
@@ -27,6 +33,8 @@ export class Walker {
   /** Rotation about the vertical axis. 0 faces the camera. */
   heading: number
   speed = 0
+  /** How long the steps are, 0 to 1: short ones near furniture, so no foot goes into it. */
+  stride = 1
   /** Walk cycle, 0 to 1. */
   phase = 0
   /** Points still to walk through. */
@@ -92,6 +100,24 @@ export class Walker {
     return true
   }
 
+  /** Puts the character somewhere at once, unseen (behind the curtain of a scene change). */
+  place({ x, z }: Point, heading: number) {
+    this.stop()
+    this.x = x
+    this.z = z
+    this.heading = heading
+    this.speed = 0
+  }
+
+  /** The way to go along furniture that is in the way, or null when there is none. */
+  private along(want: Direction): Direction | null {
+    const free = (x: number, z: number) => isFree({ x: this.x + x * PROBE, z: this.z + z * PROBE })
+    if (free(want.x, want.z)) return want
+    if (Math.abs(want.x) > 0.1 && free(Math.sign(want.x), 0)) return { x: Math.sign(want.x), z: 0 }
+    if (Math.abs(want.z) > 0.1 && free(0, Math.sign(want.z))) return { x: 0, z: Math.sign(want.z) }
+    return null
+  }
+
   /** Still mode and reduced motion: one short, instant step for one key press. */
   stepOnce(direction: Direction) {
     this.stop()
@@ -112,10 +138,14 @@ export class Walker {
     if (held) this.stop()
 
     let want: Direction | null = null
+    /** Furniture is in the way of the keys: face it, but stay put. */
+    let blocked: Direction | null = null
     let remaining = Infinity
     if (held) {
       const length = Math.hypot(this.keys.x, this.keys.z)
-      want = { x: this.keys.x / length, z: this.keys.z / length }
+      const wish = { x: this.keys.x / length, z: this.keys.z / length }
+      want = this.along(wish)
+      if (!want) blocked = wish
     } else {
       while (this.path.length && Math.hypot(this.path[0].x - this.x, this.path[0].z - this.z) < ARRIVED) {
         this.path.shift()
@@ -135,20 +165,26 @@ export class Walker {
     }
 
     // Turn toward where the walk goes, never faster than TURN_RATE.
-    const goalHeading = want ? Math.atan2(want.x, want.z) : (this.speed < 1e-3 ? this.arriveFacing : null)
+    const toward = want ?? blocked
+    const goalHeading = toward ? Math.atan2(toward.x, toward.z) : this.speed < 1e-3 ? this.arriveFacing : null
     let turnLeft = 0
     if (goalHeading !== null) {
       turnLeft = MathUtils.euclideanModulo(goalHeading - this.heading + Math.PI, Math.PI * 2) - Math.PI
       const turn = MathUtils.clamp(turnLeft, -TURN_RATE * dt, TURN_RATE * dt)
       this.heading += turn
       turnLeft -= turn
-      if (!want && Math.abs(turnLeft) < 1e-3) this.arriveFacing = null
+      if (!toward && Math.abs(turnLeft) < 1e-3) this.arriveFacing = null
     }
 
     // Speed up softly, slow down softly, and slow before the end of a clicked walk.
     // Facing away from the way to go, the character turns first, then walks.
     const facing = Math.max(0, Math.cos(turnLeft))
-    const target = want ? SPEED * facing * Math.min(1, Math.sqrt(2 * DECELERATION * remaining)) : 0
+    const ahead = roomAhead(this, this.heading, TOES + STEP_REACH)
+    const behind = roomAhead(this, this.heading + Math.PI, HEELS + STEP_REACH)
+    const stride = MathUtils.clamp(Math.min(ahead - TOES, behind - HEELS) / STEP_REACH, 0, 1)
+    this.stride += MathUtils.clamp(stride - this.stride, -8 * dt, 3 * dt)
+    const pace = 0.4 + 0.6 * this.stride
+    const target = want ? SPEED * pace * facing * Math.min(1, Math.sqrt(2 * DECELERATION * remaining)) : 0
     const rate = target > this.speed ? ACCELERATION : DECELERATION
     this.speed += MathUtils.clamp(target - this.speed, -rate * dt, rate * dt)
 
@@ -176,5 +212,3 @@ export class Walker {
     return this.moving
   }
 }
-
-export { BODY_RADIUS }

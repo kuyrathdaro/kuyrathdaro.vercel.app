@@ -2,11 +2,8 @@ import { useState } from 'react'
 import outfits from '../data/outfits.json'
 
 const STORAGE_KEY = 'outfit'
-/**
- * Outfits a visitor can pick in the wardrobe. Entries marked "wardrobe": false (the pyjamas) are
- * worn only during an action, such as sleeping in the bed, and are never remembered.
- */
-export const WARDROBE_OUTFITS = outfits.filter((entry) => entry.wardrobe !== false)
+/** Outfits a visitor can pick in the wardrobe. */
+export const WARDROBE_OUTFITS = outfits
 const OUTFIT_IDS = WARDROBE_OUTFITS.map(({ id }) => id)
 /** Worn on a first visit: the first wardrobe outfit in src/data/outfits.json. */
 export const DEFAULT_OUTFIT = OUTFIT_IDS[0]

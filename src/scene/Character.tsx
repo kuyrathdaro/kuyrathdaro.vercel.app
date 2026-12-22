@@ -13,7 +13,7 @@ import { disposeModel, DRACO_PATH } from './models'
 import { applyNight, CHARACTER_NIGHT, SHADOW_NIGHT } from './night'
 import { useActing } from './useActing'
 import { useOutfitFade } from './useOutfitFade'
-import { type ObjectId } from './views'
+import type { ObjectId, SpotId } from './views'
 import type { Walker } from './walker'
 
 type Props = {
@@ -28,7 +28,15 @@ type Props = {
   /** Where the character stands and walks. */
   walker: Walker
   onReach: (id: ObjectId | null) => void
-  onWardrobeSpot: (here: boolean) => void
+  onSpot: (id: SpotId | null) => void
+  /** Sitting on the desk chair at the laptop. */
+  seated: boolean
+  /** Called when they are settled at the laptop, and again when they get up. */
+  onSettled: (settled: boolean) => void
+  /** Lying in the bed with closed eyes. */
+  asleep: boolean
+  /** Faded out of the way of a close view. */
+  unseen: boolean
 }
 
 /** A soft dark disc under the feet, dense in the middle and clear at the rim. */
@@ -52,11 +60,11 @@ function makeShadowMaterial() {
  * Stands still until the visitor does something: walks with the keys or a tap, looks at what
  * it uses, waves, and changes outfit in the wardrobe.
  */
-export function Character({ url, active, outfit, instant, waves, walker, onReach, onWardrobeSpot }: Props) {
+export function Character({ url, active, outfit, instant, waves, walker, onReach, onSpot, seated, onSettled, asleep, unseen }: Props) {
   const { scene, animations } = useGLTF(url, DRACO_PATH)
   const invalidate = useThree((state) => state.invalidate)
   const body = useRef<Group>(null)
-  useActing(scene, animations, { active, waves, instant, walker, body, onReach, onWardrobeSpot })
+  useActing(scene, animations, { active, waves, instant, walker, body, onReach, onSpot, seated, onSettled, asleep, unseen })
   useOutfitFade(scene, outfit, instant)
   const shadow = useMemo(() => makeContactShadow(), [])
   const shadowMaterial = useMemo(() => makeShadowMaterial(), [])
@@ -89,6 +97,7 @@ export function Character({ url, active, outfit, instant, waves, walker, onReach
     <group ref={body} position={[walker.x, 0, walker.z]} rotation={[0, walker.heading, 0]}>
       <primitive object={scene} />
       <mesh
+        visible={!asleep && !unseen}
         geometry={shadow}
         material={shadowMaterial}
         rotation={[-Math.PI / 2, 0, 0]}

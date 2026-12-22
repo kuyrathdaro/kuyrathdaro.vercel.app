@@ -4,19 +4,39 @@
 A fun, personal 3D site set in a small room that plays like a small 3D game. The visitor walks the character freely around the room and interacts with the desk, bed, bookshelf, guitar, and wardrobe. The room fills the whole window and is the main experience. There is no sidebar, no side column, and no menu beside the room: content opens as normal HTML in a small card over the room, and closing it returns to the full room. The site must stay smooth on mid-range laptops and phones, and it must not cause motion discomfort.
 
 ## Layout: the room fills the window
-- Status (2026-12-21): partly done. On desktop the room already fills the window, but a section still opens as a text card floating on the right (`main[data-open]` in `src/index.css`). The owner calls this the sidebar and does not want it. The wardrobe no longer uses it (it opens the game-style dressing room). Next: give the other objects direct, game-style interactions too, instead of the card. On phones (800 px and narrower) the room is still above the text.
-- The canvas covers the whole window on every screen size.
+- Status (2026-12-22): done. The side column is gone on every screen size. The name and hint sit in the top left corner, and a section opens as a small dark card in the bottom right (at most 22rem wide and about half the window high, scrolling inside). The hint goes away after the first move or use. Still to come: game-style interactions in place of more of the cards, through the character actions.
+- The canvas covers the whole window, except on an upright phone. There, a full-height view would cut off both sides of the room (the character's starting spot would be out of view) and a wider lens breaks the 65 degree limit, so the room keeps its shape across the full width, with the wall color above and below. The card opens under it.
 - The name and a one-line hint sit small over a corner of the room, not in a column.
 - Cards (section content) open over the room, in a corner or centered, and close with Back, Escape, or a click on the room. The room stays visible around the card.
 - The full section list is not shown beside the room. There is no "Skip 3D" link (removed 2026-12-21 at the owner's request). The list stays reachable with the Tab key, and it shows as a normal page when the 3D fails, times out, or cannot run.
-- The comfort buttons (Night, Still mode, Stop the camera) stay small over a corner.
+- The comfort buttons (Night, Still mode, Stop the camera) are hidden, at the owner's request (2026-12-22). They appear in the bottom left corner when the Tab key reaches them. Night is also switched with the desk lamp, and the system's reduced motion setting still turns on still mode.
+
+## Every object has its own scene (2026-12-23, replaces the cards)
+The owner's direction: no information cards over the room. Using an object zooms in to a scene of its own, with an Exit button (or Escape) back to the room. Where older sections of this plan mention a card or a camera that stays on the whole room, this section wins.
+
+| Object | Its scene |
+|---|---|
+| Laptop | the character walks over and sits down, then the camera moves to the screen. The page is laid exactly over the 3D screen, with two tabs: Experiments and About |
+| Sketchbook | zooms in to an open notebook with the build log |
+| Bookshelf | zooms in to a full-screen shelf with every book's cover, and the "Currently" notes pinned at the top. Picking a book shows its author, reason, and link |
+| Guitar | zooms in, with six strings to pluck (click, tap, or keys 1 to 6) and a strum (Space). The sound is made in code, with no file, and only after a click or key |
+| Bed | the character sleeps in what they are wearing: eyes closed, under the raised blanket. No text. "Wake up" leaves |
+| Wardrobe | the character walks up to it, then a short fade cuts to the dressing room: the character stands beside the closed wardrobe, the doors swing open in full view (1.1 s), and they look from the doors to the visitor. The menu picks the outfit |
+| Lamp | only switches day and night. No scene |
+
+- Camera: slides to a scene in 0.9 to 1.5 seconds with no overshoot. The bed and the wardrobe need the camera to turn, so those are cuts behind a short fade to dark (`isCut` in `src/scene/views.ts`). Still mode and reduced motion always cut. Views are in `OBJECTS` in `src/scene/views.ts`.
+- Walking keeps 0.3 m from furniture (0.2 m at the desk and chair), takes shorter steps close to it, and turns to walk along it, so no foot goes into the wardrobe or the bed (`walkArea.ts`, `walker.ts`).
+- The character fades out of the way in close views (`UNSEEN` in `views.ts`).
+- Scenes are in `src/components/scenes/`. Without the 3D, the same content still opens as a plain page.
+- Book covers: put an image in `public/books/` (WebP, 2:3 upright, under 200 KB) and set `"cover": "/books/my-book.webp"` for that book in `src/data/books.json`. `null` shows a plain cover in the spine color.
+- Still to come: picking the guitar up and playing it in the character's hands, and hands on the wardrobe handles.
 
 ## Moving the character (game-style)
 The visitor controls the character directly, like a small game. The camera does not move with them (see Camera).
 
 Controls:
 - Keyboard (built 2026-12-22): arrow keys or WASD walk the character. Releasing the keys stops them with a soft stop. E uses the object the character stands next to and faces (within 0.6 m); a prompt at the bottom shows "E" and what it does. E with nothing in reach makes the character wave. Escape closes the card. Walking away closes an open card.
-- Mouse: clicks on the room do nothing, at the owner's request ("no more click on item, move near it and interact with it").
+- Mouse: clicks on the room do nothing, at the owner's request ("no more click on item, move near it and interact with it"). The one exception: while a card is open, a click on the room closes it.
 - Touch (built 2026-12-22): tapping the floor walks the character there, around the furniture. Next to an object a Use button replaces E.
 - The camera stays on the whole room. Only the wardrobe moves it, to frame the dressing room; the character first walks to the spot in front of the wardrobe. The close camera views for the laptop, sketchbook, guitar, and bed were removed, because the character now stands at those objects.
 - Touch: tapping the floor walks there, and tapping an object walks to it and uses it. No on-screen joystick.
@@ -52,16 +72,16 @@ The room is a closed box: four walls, a floor, a ceiling, and one window. The ca
 
 Objects and their roles:
 - **Desk:** the focal point. Holds the laptop, desk lamp, and sketchbook. (The contact card was removed on 2026-12-21, along with the Say hi section.)
-- **Desk chair:** low enough to keep the desk in view. Not clickable yet. Later, clicking it makes the character sit down.
+- **Desk chair:** a black and red gaming chair, centered in front of the laptop and square to the desk (owner's request, 2026-12-22). Its back is lower than on a real one, so the laptop screen stays in view. E next to it makes the character sit down.
 - **Laptop:** opens **Experiments** (screen shows a looping preview or still).
 - **Desk lamp:** click to toggle day and night. Also opens the **About** note at night, or a short tip during the day.
 - **Sketchbook:** opens **Build log** entries.
 - **Currently:** opened by the three flat "reading now" books on the fifth board of the tall bookshelf.
 - **Bed:** simple shape along the right wall, with the headboard against the back wall under the window. Click for a short "sleep" note or easter egg.
 - **Guitar on stand:** by the window, in the gap between the desk and the bed. Hover tilts it a few degrees. Click plays a short strum (sound off by default).
-- **Bookshelf:** a tall floor bookshelf against the left wall (since 2026-12-21; it used to be a wall shelf above the desk). About 1.85 m high, 0.58 m wide, 0.28 m deep, with five boards: storage boxes on the two lowest, the "Want to read" books on the third and fourth (spines facing into the room), the "Currently" stack on the fifth, and a small plant on top. It stands 0.76 m in front of the wardrobe (moved 35 cm forward in two steps on 2026-12-21 at the owner's request, because from the camera a smaller gap looks like none), so there is a clear gap and the left wardrobe door swings open without touching it. Hover pulls a book out a few millimeters. Click opens title, author, reason, and link. The camera stays put (no close view): it only slides, and the shelf would be seen side-on. From the camera the front part of the shelf is cut off at the left screen edge (more on 16:10 than on 16:9); the books on the back half stay in view.
+- **Bookshelf:** a tall floor bookshelf against the back wall, left of the desk, facing the camera (since 2026-12-23, when it traded places with the wardrobe). 1.85 m high, with storage boxes on the two lowest boards, the "Want to read" books on the third and fourth, the "Currently" stack on the fifth, and a small plant on top.
 - **Picture frame:** on the back wall above the desk, where the wall shelf was. A placeholder painting made in Blender (sky, sun, two hills in the room colors), no outside art. Decorative for now, not clickable.
-- **Wardrobe:** in the back-left corner, partly behind the character. Click swings both doors wide open (about 75 degrees, over 1.1 seconds), moves the camera in to frame the character, and opens the game-style dressing room (see Wardrobe). Later, the character opens the doors in the wardrobe action.
+- **Wardrobe:** against the left wall, in front of the bookshelf, its doors opening into the room. E walks the character to it, swings both doors open (about 75 degrees, over 1.1 seconds), and opens the dressing room (see Wardrobe).
 - **Window:** shows day or night sky, matching the lamp state.
 - **Character:** stands left of the desk, in front of the wardrobe. Waves when clicked, points at the laptop for Experiments, and turns their head toward any other open object. Next, they walk around the room and use objects: play the guitar, sit at the laptop, open the wardrobe wide, and sleep in the bed (see Character actions).
 
@@ -147,15 +167,15 @@ Per-asset triangle budgets (desktop and phone) are in blender/BLENDER_GUIDE.md. 
   - A small menu sits over the bottom right of the room: the outfit name, its note, dots for how many there are, previous and next arrows, "Wear this", and "Back".
   - Browsing shows each outfit on the character at once (the 0.5 second fade). Nothing is kept until "Wear this". "Back", Escape, or a click on the wardrobe again returns to the outfit worn before.
   - Keys: left and right arrows (or A and D) browse, Enter wears, Escape goes back.
-  - The menu has fixed colors, light text on a dark see-through panel, so it reads the same by day and night. The Night, Still mode, and Stop buttons stay visible.
+  - The menu has fixed colors, light text on a dark see-through panel, so it reads the same by day and night. 
   - Built in `src/components/WardrobeMenu.tsx`. Without the 3D, the wardrobe still opens as the plain list of outfit buttons.
 - Picking an outfit fades the character to the new outfit over about 0.5 seconds, then plays the idle pose.
 - The wardrobe doors swing open wide on click, over 1.1 seconds. Under reduced motion, the doors appear open instantly and the camera cuts.
 - Outfits are meshes inside `character.glb`. Switching outfits does not download a new file.
-- The inside is built (2026-12-21): a wood back panel, a shelf with folded clothes, a rail with the outfits hanging side-on (suit jacket and trousers, hoodie, tee, jeans, pyjamas), and three pairs of shoes. The doors bake closed but let light through, so the inside is lit when they open.
+- The inside is built (2026-12-21): a wood back panel, a shelf with folded clothes, a rail with the outfits hanging side-on (suit jacket and trousers, hoodie, tee, jeans), and three pairs of shoes. The doors bake closed but let light through, so the inside is lit when they open.
 - Start with three to five outfits.
 - The wardrobe is the main place to change clothes. Decide later whether a small button on the page should also work.
-- Built (2026-12-21): three wardrobe outfits (work, hoodie, casual). The sleep outfit (pyjamas) is not in the wardrobe. It is marked `"wardrobe": false` in `outfits.json`, is never remembered, and is worn only while the character sleeps in the bed. In the 3D room, outfits are picked in the dressing room menu. Without the 3D, each wardrobe outfit is a button in the wardrobe card (`src/components/SectionContent.tsx`). The one being worn is marked in both. The choice is remembered in the browser (`src/hooks/useOutfit.ts`, key `outfit`), and the default is the first outfit in `outfits.json`. The fade is in `src/scene/useOutfitFade.ts`: the character fades out, the outfit swaps, and it fades back in, 0.5 seconds in all. Body and outfits share one material, so the whole character fades. Still mode and reduced motion swap at once. Frames are asked for only during the fade. With the 3D off, the buttons still work and the choice applies next time the room is shown.
+- Built (2026-12-21): three wardrobe outfits (work, hoodie, casual). The pyjamas were removed at the owner's request (2026-12-23). In the 3D room, outfits are picked in the dressing room menu. Without the 3D, each wardrobe outfit is a button in the wardrobe card (`src/components/SectionContent.tsx`). The one being worn is marked in both. The choice is remembered in the browser (`src/hooks/useOutfit.ts`, key `outfit`), and the default is the first outfit in `outfits.json`. The fade is in `src/scene/useOutfitFade.ts`: the character fades out, the outfit swaps, and it fades back in, 0.5 seconds in all. Body and outfits share one material, so the whole character fades. Still mode and reduced motion swap at once. Frames are asked for only during the fade. With the 3D off, the buttons still work and the choice applies next time the room is shown.
 - Not yet: outfit thumbnails (text only for now).
 
 ## Character
@@ -178,18 +198,20 @@ Close-up renders: `blender/previews/character_check_hand.png`, `character_check_
 ## Character actions (next, not built yet)
 The goal: the character really lives in the room. They walk around it and use the objects: they pick up the guitar and play it, sit on the chair at the laptop, open the wardrobe wide to change clothes, and lie down in the bed to sleep. Clicking an object makes the character walk to it and use it.
 
-Status (2026-12-21): the outfits are done, so this is the next stage. First the room fills the window and free walking works (see "Moving the character"). Then build one action at a time, in this order: laptop (chair), guitar, wardrobe, bed. The bed is last because it is the hardest. Approve still pictures of each pose before animating it.
+Status (2026-12-22): the room fills the window and free walking works, so this stage has started. Build one action at a time, in this order: laptop (chair), guitar, wardrobe, bed. The bed is last because it is the hardest. Approve still pictures of each pose before animating it.
+
+Laptop, built (2026-12-22): E next to the chair or laptop walks the character to the left side of the chair (`CHAIR_SPOT` in `src/scene/views.ts`), with their back to it. The chair swivels out to them, they sit down between the armrests, and it swivels back in to the desk (2.8 seconds in all). They put both hands on the laptop, type for 6 seconds, and hold still. Experiments opens at once. E again, Back, Escape, a click on the room, or a movement key stands them up (2.2 seconds) and then they walk. Still mode and reduced motion cut to the seated pose, with no typing. No clip was needed: the pose is in `src/scene/useActing.ts` and the hands are placed by `src/scene/reachKeys.ts`. From the room camera the character is seen from behind, so the typing is hardly seen. Not built: looking over the shoulder when clicked, because mouse clicks on the room do nothing.
 
 | Click | The character | Card |
 |---|---|---|
 | Chair or laptop | walks over, sits down on the chair, and types for a few seconds, then holds still with hands on the keys | Experiments |
 | Guitar | walks over, picks the guitar up off the stand, plays it for a few seconds, then holds it still. Back or a second click puts it back on the stand | The guitar |
 | Wardrobe | walks over, takes the handles, and opens both doors wide (about 75 degrees). Stands in front of the open wardrobe while the card lists the outfits; picking one changes the clothes. Back closes the doors, and the character returns | Wardrobe |
-| Bed | walks over, sits on the edge, changes into pyjamas, lies down under the blanket, and sleeps with eyes closed. Waking changes back into the outfit worn before | The bed |
+| Bed | walks over, lies down under the blanket and sleeps with eyes closed, in the outfit being worn | The bed |
 
 Before each action can be built:
 - Walk: a `walk` clip and the fixed path points (below).
-- Laptop: turn the chair about 35 to 40 degrees in `build_room.py`, and check that the knees fit under the desk.
+- Laptop: done.
 - Guitar: `guitar_body` is a separate mesh in `room.glb` with its origin at the grip, and its baked shadow is not on the stand or floor.
 - Wardrobe: the finished inside is built (back, shelf, rail, hanging clothes, shoes). Doors pivot on their outer edges and clear the character and the wall at 75 degrees.
 - Bed: a separate blanket mesh with a second shape that covers a lying body, and a closed-eyes shape on the character.
@@ -201,13 +223,12 @@ Opening the wardrobe:
 - The doors stay open while the dressing room is open, and close on Wear, Back, or Escape (later, also when the character steps away).
 
 Sitting at the laptop:
-- The chair is turned about 35 to 40 degrees, so the visitor sees the side of the face, the hands on the keys, and part of the screen, not just a back.
-- The chair stays where it is. The character sits down on it without moving it.
+- The chair is square to the desk, at the owner's request (2026-12-22). This replaced the earlier plan to turn it 35 to 40 degrees.
+- The base of the chair stays where it is. Only the seat swivels while the character sits down or gets up.
 - Clicking the character while they sit makes them look over their shoulder at the visitor.
 - The camera stays on the whole room, which replaces the close view of the laptop.
 
 Sleeping in the bed:
-- The character changes into the sleep outfit (pyjamas and slippers, `outfit_sleep`) before lying down, with the usual 0.5-second outfit fade. On waking, they change back to the outfit they wore before. Under reduced motion or still mode, the change is instant.
 - The head is on the pillow under the window, so the face is in view. The blanket covers the body and the eyes are closed.
 - They lie still. Breathing stays off, because idle motion is off by default.
 - It works by day and by night. The bed does not switch the lights, because the lamp does that.
@@ -283,12 +304,12 @@ How every action works:
 2. Character with idle, wave, and point.
 3. Day and night toggle and the lamp behavior.
 4. Bed, guitar, bookshelf, and wardrobe with hover and click.
-5. Outfit switching from the wardrobe. (Done: work, hoodie, casual; the pyjamas are kept for the bed.) Since 2026-12-21: the doors open wide, the inside is built, and outfits are picked in a game-style dressing room instead of a card.
+5. Outfit switching from the wardrobe. (Done: work, hoodie, casual.) Since 2026-12-21: the doors open wide, the inside is built, and outfits are picked in a game-style dressing room instead of a card.
 5b. Character look (done 2026-12-21): new hands, ears, and nose, skinned, baked, and exported into `character.glb`; the tee and nose lines are gone.
 6. Sound option, phone version, and comfort settings.
-7. Room fills the window (next): remove the side column, put the name, hint, and comfort buttons over the room corners, and open cards over the room.
+7. Room fills the window (done 2026-12-22): no side column, the name, hint, and comfort buttons over the room corners, and cards over the room.
 8. Free walking (done 2026-12-22): keys and E on a computer, tap and Use on a phone, the walkable floor with furniture blockers, and a gentle procedural walk cycle (legs, knees, and arms in `src/scene/useActing.ts`), so no `walk` clip was needed.
-9. Character actions: laptop (sit on the chair and type), guitar (pick up and play), wardrobe (open the doors wide and change), and bed (change into pyjamas and sleep), approved one at a time.
+9. Character actions, approved one at a time: laptop (built 2026-12-22), then guitar (next: pick up and play, stills first), wardrobe (walks over and the doors open, done; hands on the handles not yet), and bed (sleep).
 10. Hub world only if the room feels complete and you still want more.
 
 ## Changes on 2026-12-21

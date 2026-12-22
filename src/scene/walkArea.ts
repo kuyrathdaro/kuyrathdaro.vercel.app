@@ -4,8 +4,12 @@
 export type Point = { x: number; z: number }
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number }
 
-/** Half the character's width, plus a little air, so arms do not touch furniture. */
-export const BODY_RADIUS = 0.2
+/** Room kept to furniture, from the middle of the body. The toes reach 0.17 m ahead. */
+const CLEARANCE = 0.3
+/** Tighter where the walk to the chair needs it: the feet fit under the desk and the seat. */
+const CLOSE = 0.2
+/** Half the space the two legs take, side to side. */
+const LEGS = 0.12
 
 /**
  * The back part of the room only. z stays at or behind 0, so the character is always at least
@@ -15,26 +19,36 @@ const BOUNDS: Rect = { minX: -1.8, maxX: 1.8, minZ: -1.62, maxZ: 0 }
 
 /** Furniture footprints on the floor. */
 const FURNITURE: Record<string, Rect> = {
-  wardrobe: { minX: -1.94, maxX: -1.1, minZ: -1.77, maxZ: -1.27 },
+  wardrobe: { minX: -2.0, maxX: -1.45, minZ: -0.86, maxZ: 0.02 },
   desk: { minX: -0.84, maxX: 0.56, minZ: -1.75, maxZ: -1.05 },
-  chair: { minX: -0.48, maxX: 0.0, minZ: -1.1, maxZ: -0.62 },
+  chair: { minX: -0.43, maxX: 0.15, minZ: -1.15, maxZ: -0.57 },
   guitar: { minX: 0.62, maxX: 1.04, minZ: -1.68, maxZ: -1.28 },
   bed: { minX: 1.08, maxX: 1.98, minZ: -1.77, maxZ: 0.21 },
-  bookshelf: { minX: -2.0, maxX: -1.718, minZ: -0.51, maxZ: 0.07 },
+  bookshelf: { minX: -1.75, maxX: -1.15, minZ: -1.8, maxZ: -1.51 },
 }
 
-const BLOCKERS: Rect[] = Object.values(FURNITURE).map((r) => ({
-  minX: r.minX - BODY_RADIUS,
-  maxX: r.maxX + BODY_RADIUS,
-  minZ: r.minZ - BODY_RADIUS,
-  maxZ: r.maxZ + BODY_RADIUS,
-}))
+const BLOCKERS: Rect[] = Object.entries(FURNITURE).map(([name, r]) => {
+  const room = name === 'desk' || name === 'chair' ? CLOSE : CLEARANCE
+  return { minX: r.minX - room, maxX: r.maxX + room, minZ: r.minZ - room, maxZ: r.maxZ + room }
+})
 
 const inside = (r: Rect, { x, z }: Point) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ
 
 export function isFree(p: Point) {
   const inBounds = p.x >= BOUNDS.minX && p.x <= BOUNDS.maxX && p.z >= BOUNDS.minZ && p.z <= BOUNDS.maxZ
   return inBounds && !BLOCKERS.some((r) => inside(r, p))
+}
+
+/** Meters from the body to the furniture straight ahead of the legs, up to `far`. */
+export function roomAhead({ x, z }: Point, heading: number, far: number) {
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
+  for (let ahead = 0; ahead < far; ahead += 0.02) {
+    for (const side of [-LEGS, 0, LEGS]) {
+      const p = { x: x + sin * ahead + cos * side, z: z + cos * ahead - sin * side }
+      if (Object.values(FURNITURE).some((r) => inside(r, p))) return ahead
+    }
+  }
+  return far
 }
 
 /** The nearest free spot: kept inside the room, then pushed out of any furniture it is in. */
