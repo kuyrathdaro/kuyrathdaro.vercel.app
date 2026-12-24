@@ -20,7 +20,7 @@ type Props = {
 const GUITAR_TILT = -2.5
 /** Wide open. The character stands beside the door (see DRESSING_SPOT). */
 const DOOR_SWING = 75
-/** A slow swing: CLAUDE.md asks for at least 0.8 seconds. */
+/** A slow swing: AGENTS.md asks for at least 0.8 seconds. */
 export const DOOR_SECONDS = 1.1
 
 export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {

@@ -267,7 +267,7 @@ How every action works:
 - Still mode toggle disables all hover motion and camera moves except clicks.
 - `prefers-reduced-motion` is respected: transitions become fades or instant changes, and idle motion stops.
 - Idle motion is off by default or very subtle.
-- The full rules are in CLAUDE.md.
+- The full rules are in AGENTS.md.
 
 ## Sound
 - Off by default.
