@@ -329,6 +329,36 @@ How every action works:
 9. Character actions, approved one at a time: laptop (built 2026-12-22), then guitar (built 2026-12-25), wardrobe (walks over and the doors open, done; hands on the handles not yet), and bed (sleep).
 10. Hub world only if the room feels complete and you still want more.
 
+## What to check next (2026-12-25)
+Tick an item off or delete it when it is done.
+
+Owner to decide:
+- [ ] Guitar pose: does it look natural while playing, in all three outfits? Still: `blender/previews/guitar_play.jpg`.
+- [ ] Strum panel on the right: keep it, or remove it and swipe directly on the character's guitar (Space would still strum)?
+- [ ] "Remove the moving guitar animation" was taken to mean the small tilt when standing next to the guitar. The pick-up stayed. Is that right?
+- [ ] Commit the guitar, chord, and blanket work. Nothing since the walking fix is committed.
+
+To try by hand:
+- [ ] Guitar sound: play all 18 chords with speakers on. The notes were only checked by count, not by ear.
+- [ ] Guitar on a real phone: hold a chord with one thumb and swipe with the other. So far only tested in a phone-size browser window.
+- [ ] Press Escape in the middle of picking the guitar up: it goes back on the stand with no jump.
+- [ ] Sleep in all three outfits: no hoodie strings or clothes through the blanket.
+- [ ] Walk close to the bed and the wardrobe: the legs stay out of both.
+- [ ] Two minutes of use with several clicks: no dizziness or eye strain.
+
+To measure:
+- [ ] Frame rate with the new guitar: above 30 fps in DevTools with 4x CPU throttling, and on a real mid-range phone. Not measured since the guitar changed.
+
+Known small problems:
+- [ ] The left hand moves to the right fret, but the fingers move as a group and do not form each chord shape. Doing that needs more finger bones in the character (ask first).
+- [ ] The sketchbook has a smaller area where E works than before, because of the guitar's space on the floor. Check that it is still easy to reach.
+- [ ] In the gap by the bookshelf, a forearm can go up to 3 cm into the end of the wardrobe.
+- [ ] `public/room_fallback.webp` and `room_fallback_night.webp` are from 2026-12-21, so they still show the old guitar and the old places of the bookshelf and wardrobe. Render them again.
+- [ ] Some older parts of this file are out of date, such as the "next, not built yet" title of Character actions.
+
+Next to build (ask first):
+- [ ] Wardrobe: the character's hands take the door handles.
+
 ## Changes on 2026-12-21
 - Removed the "Skip 3D" link from the top of the page and the loader. The section list stays reachable with the Tab key, and the fallback page still appears when the 3D fails, times out, or cannot run.
 - Removed the contact card (the "letter") from the desk, with the Say hi section and `src/data/contact.json`. The room and its phone version were rebuilt and re-exported.
