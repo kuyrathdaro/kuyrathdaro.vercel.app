@@ -80,7 +80,10 @@ export const OBJECTS = {
   guitar: {
     position: [0.83, 0.6, -1.5],
     size: [0.38, 1.16, 0.24],
-    view: { position: [0.83, 0.8, -0.62] },
+    // The floor in front of the stand. The bed is right beside it, so without this the bed always wins.
+    floor: { x: 0.8, z: -1.12, width: 0.24, depth: 0.56 },
+    // Frames the character playing it.
+    view: { position: [0.76, 1.48, 0.77] },
     mesh: 'guitar_body',
     brightness: 1.12,
   },
@@ -120,10 +123,12 @@ export function isCut(from: ViewName, to: ViewName) {
 }
 
 /** Scenes seen up close, or through the character's own eyes: the character fades out of the way. */
-export const UNSEEN: readonly ViewName[] = ['laptop', 'sketchbook', 'bookshelf', 'currently', 'guitar']
+export const UNSEEN: readonly ViewName[] = ['laptop', 'sketchbook', 'bookshelf', 'currently']
 
 /** Lying in the bed, head on the pillow: where the feet would stand, and the middle of the body. */
 export const LYING = { x: 1.53, y: 0.54, z: 0.06 }
+/** Just inside the pillow end of the raised blanket (`sleep_cover` in build_room.py). */
+export const BLANKET_EDGE = -1.085
 
 export const CHARACTER = {
   position: [-0.91, 0, -0.8] as Vec3,
@@ -162,11 +167,21 @@ export const SEAT = {
 /** Beside the chair, on the open side: where sitting down starts and getting up ends. */
 export const CHAIR_SPOT = { x: -0.66, z: -0.84, facing: -Math.PI / 2 }
 
+/** In front of the guitar stand, between the chair and the bed: where the guitar is played, too. */
+export const GUITAR_SPOT = {
+  x: 0.66,
+  z: -0.83,
+  /** Facing the stand. */
+  facing: Math.PI,
+  /** Playing: facing the visitor. */
+  facingRoom: 0,
+}
+
 /** Where the wrists rest at the laptop, each `handGap` to the side of the middle. */
 export const KEYBOARD = { x: DESK_X, y: 0.805, z: -1.225, handGap: 0.08 }
 
 /** Spots the character walks to before an object is used. */
-export type SpotId = 'wardrobe' | 'laptop'
+export type SpotId = 'wardrobe' | 'laptop' | 'guitar'
 
 /**
  * The tall bookshelf on the back wall: its front (books face the camera), and the two boards the

@@ -19,7 +19,7 @@ The owner's direction: no information cards over the room. Using an object zooms
 | Laptop | the character walks over and sits down, then the camera moves to the screen. The page is laid exactly over the 3D screen, with two tabs: Experiments and About |
 | Sketchbook | zooms in to an open notebook with the build log |
 | Bookshelf | zooms in to a full-screen shelf with every book's cover, and the "Currently" notes pinned at the top. Picking a book shows its author, reason, and link |
-| Guitar | zooms in, with six strings to pluck (click, tap, or keys 1 to 6) and a strum (Space). The sound is made in code, with no file, and only after a click or key |
+| Guitar | the character walks to the stand, picks the guitar up, and turns round with it, then the camera frames them. The visitor plays it like in a game: a joystick picks the chord, and swiping the strings (or Space) strums. The sound is made in code, with no file, and only after a click, tap, or key |
 | Bed | the character sleeps in what they are wearing: eyes closed, under the raised blanket. No text. "Wake up" leaves |
 | Wardrobe | the character walks up to it, then a short fade cuts to the dressing room: the character stands beside the closed wardrobe, the doors swing open in full view (1.1 s), and they look from the doors to the visitor. The menu picks the outfit |
 | Lamp | only switches day and night. No scene |
@@ -29,7 +29,8 @@ The owner's direction: no information cards over the room. Using an object zooms
 - The character fades out of the way in close views (`UNSEEN` in `views.ts`).
 - Scenes are in `src/components/scenes/`. Without the 3D, the same content still opens as a plain page.
 - Book covers: put an image in `public/books/` (WebP, 2:3 upright, under 200 KB) and set `"cover": "/books/my-book.webp"` for that book in `src/data/books.json`. `null` shows a plain cover in the spine color.
-- Still to come: picking the guitar up and playing it in the character's hands, and hands on the wardrobe handles.
+- Still to come: hands on the wardrobe handles.
+- Asleep, nothing of the character is drawn under the raised blanket (`BLANKET_EDGE` in `views.ts`), so hood strings and collars never poke through it, in any outfit.
 
 ## Moving the character (game-style)
 The visitor controls the character directly, like a small game. The camera does not move with them (see Camera).
@@ -78,7 +79,7 @@ Objects and their roles:
 - **Sketchbook:** opens **Build log** entries.
 - **Currently:** opened by the three flat "reading now" books on the fifth board of the tall bookshelf.
 - **Bed:** simple shape along the right wall, with the headboard against the back wall under the window. Click for a short "sleep" note or easter egg.
-- **Guitar on stand:** by the window, in the gap between the desk and the bed. Hover tilts it a few degrees. Click plays a short strum (sound off by default).
+- **Guitar on stand:** by the window, in the gap between the desk and the bed. A realistic acoustic guitar since 2026-12-25: sunburst top with wood grain, open sound hole, cream edging, pickguard, bridge with pins, 19 frets, six strings, and a headstock with six tuners. It stays still when the character is next to it (the tilt was removed at the owner's request, 2026-12-25). E uses it.
 - **Bookshelf:** a tall floor bookshelf against the back wall, left of the desk, facing the camera (since 2026-12-23, when it traded places with the wardrobe). 1.85 m high, with storage boxes on the two lowest boards, the "Want to read" books on the third and fourth, the "Currently" stack on the fifth, and a small plant on top.
 - **Picture frame:** on the back wall above the desk, where the wall shelf was. A placeholder painting made in Blender (sky, sun, two hills in the room colors), no outside art. Decorative for now, not clickable.
 - **Wardrobe:** against the left wall, in front of the bookshelf, its doors opening into the room. E walks the character to it, swings both doors open (about 75 degrees, over 1.1 seconds), and opens the dressing room (see Wardrobe).
@@ -101,6 +102,7 @@ Keep all editable content in simple data files so it can change without touching
 - `src/data/outfits.json` (outfit names and notes for the wardrobe)
 - `src/data/site.json` (title, intro, loading text, and section names)
 - `src/data/notes.json` (bed and guitar notes)
+- `src/data/chords.json` (guitar chords)
 
 ## Performance budget
 
@@ -205,16 +207,31 @@ Laptop, built (2026-12-22): E next to the chair or laptop walks the character to
 | Click | The character | Card |
 |---|---|---|
 | Chair or laptop | walks over, sits down on the chair, and types for a few seconds, then holds still with hands on the keys | Experiments |
-| Guitar | walks over, picks the guitar up off the stand, plays it for a few seconds, then holds it still. Back or a second click puts it back on the stand | The guitar |
+| Guitar | walks over, picks the guitar up off the stand, and holds it ready. Plays when the visitor plucks or strums. Exit or Escape puts it back on the stand | none: the six strings to pluck |
 | Wardrobe | walks over, takes the handles, and opens both doors wide (about 75 degrees). Stands in front of the open wardrobe while the card lists the outfits; picking one changes the clothes. Back closes the doors, and the character returns | Wardrobe |
 | Bed | walks over, lies down under the blanket and sleeps with eyes closed, in the outfit being worn | The bed |
 
 Before each action can be built:
 - Walk: a `walk` clip and the fixed path points (below).
 - Laptop: done.
-- Guitar: `guitar_body` is a separate mesh in `room.glb` with its origin at the grip, and its baked shadow is not on the stand or floor.
+- Guitar: the model is ready. `guitar_body` is a separate mesh with its origin at the bottom of the body, and the room is baked without it, so it leaves no shadow behind when lifted.
 - Wardrobe: the finished inside is built (back, shelf, rail, hanging clothes, shoes). Doors pivot on their outer edges and clear the character and the wall at 75 degrees.
 - Bed: a separate blanket mesh with a second shape that covers a lying body, and a closed-eyes shape on the character.
+
+Playing the guitar (built 2026-12-25):
+- E next to the guitar: the character walks to `GUITAR_SPOT` (`src/scene/views.ts`), steps in, takes the neck with the left hand, lifts the guitar off the stand, turns round by the bed side, and brings the right hand over the strings. 3.2 seconds. Putting it back is the same motion backward (2.8 seconds), and it can turn around at any moment.
+- All of it is in `src/scene/playGuitar.ts`, as a function of one number from 0 (on the stand) to 1 (playing), so `character.glb` did not change. The one `guitar_body` mesh moves; there is no copy.
+- The pose is how a player really holds it: both elbows low and close to the body, wrists nearly straight, the right fingers on the strings over the sound hole, the left thumb behind the neck, and the left fingertips on the strings. For each chord the index finger goes to the lowest fret pressed, at the true fret spacing.
+- While the character turns round, the neck turns inside the left hand, so the hand never lets go or passes through it.
+- The guitar is a 3/4 size one, because the character's arms are short for a full-size one. The size is in two places that must match: `GUITAR_SIZE` in `build_room.py` and `SIZE` in `playGuitar.ts`.
+- The pose was solved against the real meshes, in every outfit, strum, and chord position. If the guitar, the sleeves, or the pose change, check this again.
+- Controls, after the guitar in The Last of Us Part II: the left side holds a chord, the right side plays it.
+  - Chord: drag the joystick, or WASD or the arrow keys (two together for the slanted ones). It makes no sound on its own and stays held.
+  - More chords: Q and E, or the arrows above the wheel. Three sets of six, in `src/data/chords.json` (frets from low E to high e, `null` for a string that is not played).
+  - Play: swipe across the strings, tap one, the keys 1 to 6, or Strum and Space.
+- The left hand slides to the frets of the chord and the right hand follows each pluck or strum, then both rest and the render loop stops.
+- Still mode and reduced motion: cut to the playing pose and back. The hands do not move; only the sound plays.
+- The guitar has a soft shadow of its own on the floor (`guitar_shadow` in `Room.tsx`), which fades as it is lifted.
 
 Opening the wardrobe:
 - Since 2026-12-21, clicking the wardrobe opens the doors wide (75 degrees over 1.1 seconds), with the character still in place. The open right door clears the character by about 7 cm. The wardrobe action will add the character walking up and opening them.
@@ -261,7 +278,7 @@ How every action works:
 - The camera never moves without visitor input.
 - Scrolling never moves the camera.
 - No camera roll, tilt, shake, or head-bob. The horizon stays level.
-- Hover effects are small: the guitar tilts a few degrees, a book pulls out a few millimeters.
+- Hover effects are small: a book pulls out a few millimeters.
 - Dragging rotates the desk up to about 30 degrees each way, with spring-back.
 - Clicking an object without a character action eases the camera to a close view in 0.6 to 0.9 seconds, with no overshoot.
 - Still mode toggle disables all hover motion and camera moves except clicks.
@@ -309,7 +326,7 @@ How every action works:
 6. Sound option, phone version, and comfort settings.
 7. Room fills the window (done 2026-12-22): no side column, the name, hint, and comfort buttons over the room corners, and cards over the room.
 8. Free walking (done 2026-12-22): keys and E on a computer, tap and Use on a phone, the walkable floor with furniture blockers, and a gentle procedural walk cycle (legs, knees, and arms in `src/scene/useActing.ts`), so no `walk` clip was needed.
-9. Character actions, approved one at a time: laptop (built 2026-12-22), then guitar (next: pick up and play, stills first), wardrobe (walks over and the doors open, done; hands on the handles not yet), and bed (sleep).
+9. Character actions, approved one at a time: laptop (built 2026-12-22), then guitar (built 2026-12-25), wardrobe (walks over and the doors open, done; hands on the handles not yet), and bed (sleep).
 10. Hub world only if the room feels complete and you still want more.
 
 ## Changes on 2026-12-21

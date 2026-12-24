@@ -79,8 +79,6 @@ The site moves the character around the room. The clips only move the body.
 | Clip | What it shows | Length |
 |---|---|---|
 | `walk` | calm walk on the spot, loops cleanly | about 1 second per loop |
-| `guitar_take` | reaches out, picks the guitar up off the stand, and brings it into playing position | about 1.5 seconds |
-| `guitar_play` | holds the guitar and strums, loops cleanly | under 3 seconds per loop |
 | `chair_sit` | steps to the side of the chair and sits down on it | about 1.5 seconds |
 | `type` | hands on the laptop keys, loops cleanly | under 3 seconds per loop |
 | `wardrobe_open` | takes both handles and opens the doors wide, to about 75 degrees | about 1.5 seconds (the doors take at least 0.8 seconds) |
@@ -90,7 +88,7 @@ The site moves the character around the room. The clips only move the body.
 Clip rules:
 - Work in a copy of `character.blend` until the result is approved. Never edit the original directly.
 - Pose first: render still pictures of the final pose in the real room, from the site camera (`cam_front`), and get an OK before animating.
-- Every clip starts in the rest pose of `idle`, so clips blend without a jump. Loops such as `guitar_play` and `type` start in the last pose of the clip before them.
+- Every clip starts in the rest pose of `idle`, so clips blend without a jump. Loops such as `type` start in the last pose of the clip before them.
 - `walk` stays on the spot. Keep the stride matched to about 1 m per second so the feet do not slide.
 - The same clip played backward puts the object back and stands the character up.
 - Make each clip against the real room, at the real object positions. Hands must meet the guitar neck, wardrobe handle, and laptop keys.
@@ -99,10 +97,10 @@ Clip rules:
 Objects the character uses:
 - They stay in `room.glb` as separate meshes, each with its origin where it is held or turns: `guitar_body`, `wardrobe_door_left`, `wardrobe_door_right`. The guitar stand and `chair_base` stay in place; the site swivels `chair_seat` on it.
 - The site attaches the guitar to the hand bone while it is held, so it is never modeled twice.
-- Moving objects must not leave a shadow behind. Bake the room shell and the stand without the guitar, and give the guitar a soft shadow of its own.
+- Moving objects must not leave a shadow behind. `bake_pass()` bakes the room and the stand with the guitar hidden, then the guitar on its own into the same atlas. Give the guitar a soft shadow of its own on the site.
 - The wardrobe has a finished inside (`make_wardrobe_inside` in `build_room.py`): back panel, shelf with folded clothes, rail with the outfits hanging side-on, and shoes. Plain boxes without bevels, to stay within the wardrobe budget. The phone version drops the hangers and shoes and keeps one folded piece per stack.
 - If the chair moves (`CHAIR` in `build_room.py`), change `SEAT` and `CHAIR_SPOT` in `src/scene/views.ts` too.
-- Sitting and typing are made in code (`src/scene/useActing.ts` and `reachKeys.ts`), so the `chair_sit` and `type` clips are not needed.
+- Sitting and typing are made in code (`src/scene/useActing.ts` and `reachKeys.ts`), so the `chair_sit` and `type` clips are not needed. Picking up and playing the guitar is made the same way (`playGuitar.ts`), so there are no `guitar_take` and `guitar_play` clips.
 - For sleeping, the head lies on the pillow with the face toward the camera. The blanket must be its own mesh with a second shape that covers a lying body. The character needs a closed-eyes shape, because the face has no eye bones.
 - The seat and mattress heights must suit the character: about 0.45 m for the chair and 0.43 m for the bed.
 
@@ -188,7 +186,11 @@ Only the `character_export` collection (or `character_export_lod1` for the phone
 - Export the wardrobe with the room (`room.glb`), not as a separate file.
 
 ## Props
-- **Guitar:** a simple body, neck, and a few strings. Keep the stand separate or simple.
+- **Guitar:** a realistic acoustic, built by `make_guitar` in `build_room.py` with real proportions: frets at their true spacing, neck joining the body at the 14th fret. It is drawn full size (about 1 m long, 0.645 m string length), then scaled by `GUITAR_SIZE` (0.85) to a 3/4 guitar, so it fits the character's arms. Change `SIZE` in `src/scene/playGuitar.ts` with it. No brand names or logos.
+  - Triangles, with the stand: 3,983 on desktop and 1,478 on the phone version. That is right at the budget, so remove something before adding detail.
+  - The wood grain, sunburst, and pickguard are procedural materials (`grain`) baked into the shared atlas. The sunburst uses an "edge" attribute (distance to the rim), removed after the bake.
+  - Strings, frets, and the cream edging are thinner than a pixel. `pad_thin_parts()` gives each of their faces a small patch of its own in the atlas, and `widen_slivers()` makes sure the bake hits it. Without this they bake black or smeared.
+  - The playing pose is made on the site (`src/scene/playGuitar.ts`), not in Blender. Still: `blender/previews/guitar_play.jpg`.
 - **Bookshelf:** a tall floor shelf with plain boards, storage boxes, and a small plant, all baked. Books are separate instanced boxes with spine colors, drawn by the site. Use shared spine textures, not cover art.
 - **Picture frame:** `picture_frame` in `room.glb`, part of the shared atlas. The painting is a placeholder made from simple shapes; swap it only for art the owner confirms.
 - Thin bevels: a face that unwraps thinner than about a pixel bakes black. `unwrap()` widens such slivers on the wardrobe doors; the phone atlas is so small that `widen_slivers()` does this for every object there (not on desktop, where it blurs the rest). The build prints how many faces baked black; most of those are hidden undersides. On the character, `bake_all()` bakes a second flat-color pass on a magenta background, fills every texel no face baked from its neighbors, and keeps each texel at least 45% of its flat color (`SHADOW_FLOOR`). Overlapping parts (a panel laid over cloth, a nose pushed into the face) bake a dark crease: fuse them with a boolean or leave one out.

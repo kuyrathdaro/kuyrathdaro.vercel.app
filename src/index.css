@@ -796,42 +796,155 @@ a {
   min-height: 8rem;
 }
 
-/* The guitar: strings to pluck under the view of it. */
-.strings {
+/* Playing the guitar, like in a game: the chord stick on the left, the strings on the right, and
+   the character between them. */
+.chords,
+.strum-pad {
   position: absolute;
-  right: 0;
   bottom: 1rem;
-  left: 0;
+  display: grid;
+  gap: 0.5rem;
+  width: min(14rem, calc(50cqw - 1rem));
+  color: #f5f1e6;
+  /* A drag plays. It never scrolls, zooms, or selects. */
+  touch-action: none;
+  user-select: none;
+}
+
+.chords {
+  left: max(0.75rem, 50cqw - 34rem);
+}
+
+.strum-pad {
+  right: max(0.75rem, 50cqw - 34rem);
+}
+
+.chords button,
+.strum-pad button {
+  color: inherit;
+  background: rgb(29 36 51 / 0.88);
+  border: 0;
+}
+
+.chords kbd,
+.strum-pad kbd {
+  font: inherit;
+  font-size: 0.8125rem;
+  opacity: 0.65;
+}
+
+.chord-sets {
   display: flex;
-  justify-content: center;
-  gap: 0.25rem;
+  align-items: center;
+  justify-content: space-between;
+  background: rgb(29 36 51 / 0.88);
+  border-radius: 999px;
+}
+
+.chord-sets button {
+  min-width: 3.25rem;
+  min-height: 2.75rem;
+  background: none;
+  border-radius: 999px;
+}
+
+.chord-wheel {
+  position: relative;
+  aspect-ratio: 1;
+  background: rgb(29 36 51 / 0.82);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.chord-wheel:active {
+  cursor: grabbing;
+}
+
+.chord-wheel button {
+  position: absolute;
+  width: 3.4rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  background: none;
+  border-radius: 0.6rem;
+  cursor: inherit;
+  transform: translate(-50%, -50%);
+}
+
+.chord-wheel button[aria-pressed='true'] {
+  color: #1d2433;
+  background: #eeb33c;
+}
+
+.stick {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  background: #f5f1e6;
+  border: 0.35rem solid #4b5364;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.stick[data-free='true'] {
+  transition: transform 0.15s ease-out;
+}
+
+.layout[data-instant='true'] .stick {
+  transition: none;
+}
+
+.strum-pad .strum {
+  min-height: 2.75rem;
+  border-radius: 999px;
+}
+
+.strum-pad .strum:hover,
+.chord-sets button:hover {
+  background: #1d2433;
+}
+
+.strum-pad .strum strong {
+  color: #eeb33c;
+}
+
+/* Low E on top, as the player sees it, so a swipe down is a strum down. */
+.strings {
+  display: grid;
+  grid-template-rows: repeat(6, 1fr);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: rgb(29 36 51 / 0.82);
+  border-radius: 1rem;
+  cursor: pointer;
 }
 
 .strings button {
   display: grid;
-  justify-items: center;
-  width: 2.9rem;
-  height: 8rem;
-  padding: 0.5rem 0;
-  color: #f5f1e6;
-  background: rgb(29 36 51 / 0.82);
-  border: 0;
-  border-radius: 0.4rem;
+  grid-template-columns: 1.6rem 1fr;
+  align-items: center;
+  min-height: 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  background: none;
+  border-radius: 0;
+  cursor: inherit;
 }
 
 .strings i {
-  height: 5rem;
   background: #e8c98a;
 }
 
 .strings button:hover {
-  background: #1d2433;
+  background: rgb(245 241 230 / 0.1);
 }
 
-.strings .strum {
-  width: auto;
-  padding: 0 1.1rem;
-  align-items: center;
+.strings button[data-muted='true'] {
+  opacity: 0.45;
 }
 
 /* Asleep: the room dims. */
@@ -869,6 +982,8 @@ a {
 
 @media (hover: none) {
   .exit kbd,
+  .chords kbd,
+  .strum-pad kbd,
   .hover-label {
     display: none;
   }

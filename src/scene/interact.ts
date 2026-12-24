@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { CHAIR_SPOT, OBJECT_IDS, OBJECTS, WARDROBE_SPOT, type ObjectId, type RoomObject, type SpotId } from './views'
+import { CHAIR_SPOT, GUITAR_SPOT, OBJECT_IDS, OBJECTS, WARDROBE_SPOT, type ObjectId, type RoomObject, type SpotId } from './views'
 
 /** How close (in meters, on the floor) the character must be to an object to use it. */
 const REACH = 0.6
@@ -22,6 +22,7 @@ const AT_SPOT = 0.06
 export function spotAt(x: number, z: number): SpotId | null {
   const near = (spot: { x: number; z: number }) => Math.hypot(x - spot.x, z - spot.z) < AT_SPOT
   if (near(WARDROBE_SPOT)) return 'wardrobe'
+  if (near(GUITAR_SPOT)) return 'guitar'
   return near(CHAIR_SPOT) ? 'laptop' : null
 }
 

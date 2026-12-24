@@ -1,7 +1,8 @@
 import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Mesh, type MeshBasicMaterial } from 'three'
+import { makeContactShadow, makeShadowMaterial } from './contactShadow'
 import { disposeModel, DRACO_PATH } from './models'
 import { applyNight, roomNight } from './night'
 import { useHighlight } from './useHighlight'
@@ -13,11 +14,10 @@ type Props = {
   wardrobeOpen: boolean
   /** The blanket is pulled up over the sleeping character. */
   asleep: boolean
-  /** Still mode or reduced motion: no hover tilt, and doors jump open. */
+  /** Still mode or reduced motion: doors jump open. */
   instant: boolean
 }
 
-const GUITAR_TILT = -2.5
 /** Wide open. The character stands beside the door (see DRESSING_SPOT). */
 const DOOR_SWING = 75
 /** A slow swing: AGENTS.md asks for at least 0.8 seconds. */
@@ -43,12 +43,28 @@ export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {
   }, [scene, asleep, invalidate])
   useHighlight(scene, hovered)
 
-  const tilt = hovered === 'guitar' && !instant ? GUITAR_TILT : 0
   const door = wardrobeOpen ? DOOR_SWING : 0
-  useSwing(scene, { name: 'guitar_body', axis: 'z', degrees: tilt, instant })
   const doors = { axis: 'y', instant, seconds: DOOR_SECONDS } as const
   useSwing(scene, { name: 'wardrobe_door_left', degrees: -door, ...doors })
   useSwing(scene, { name: 'wardrobe_door_right', degrees: door, ...doors })
 
-  return <primitive object={scene} />
+  const shadow = useMemo(() => makeContactShadow(0.26), [])
+  const shadowMaterial = useMemo(() => makeShadowMaterial(), [])
+  useEffect(() => () => shadow.dispose(), [shadow])
+  useEffect(() => () => shadowMaterial.dispose(), [shadowMaterial])
+
+  return (
+    <>
+      <primitive object={scene} />
+      {/* The guitar can be lifted, so its shadow is not baked. useActing fades it with the lift. */}
+      <mesh
+        name="guitar_shadow"
+        geometry={shadow}
+        material={shadowMaterial}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0.83, 0.003, -1.47]}
+        scale={[1, 0.6, 1]}
+      />
+    </>
+  )
 }

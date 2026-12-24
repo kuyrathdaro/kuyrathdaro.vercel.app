@@ -9,7 +9,7 @@ import { headingToward } from './interact'
 import { NightFade } from './NightFade'
 import { DOOR_SECONDS, Room } from './Room'
 import { useOnScreen } from './useOnScreen'
-import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, isCut, OBJECTS, OVERVIEW, UNSEEN, WARDROBE_SPOT, type ObjectId, type SpotId, type ViewName } from './views'
+import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, GUITAR_SPOT, isCut, OBJECTS, OVERVIEW, UNSEEN, WARDROBE_SPOT, type ObjectId, type SpotId, type ViewName } from './views'
 import { Walker, type Direction } from './walker'
 
 type Props = {
@@ -131,12 +131,23 @@ export default function Scene({
     invalidateRef.current()
   }, [active, instant, walker])
 
+  // The guitar: the character walks to the stand, takes it, and turns round with it to play.
+  // Exit or walking away puts it back first.
+  const playing = active === 'guitar' && spot === 'guitar'
+  useEffect(() => {
+    if (active !== 'guitar') return
+    if (instant) walker.cutTo(GUITAR_SPOT, GUITAR_SPOT.facing)
+    else walker.walkTo(GUITAR_SPOT, GUITAR_SPOT.facing)
+    invalidateRef.current()
+  }, [active, instant, walker])
+
   // Every object has its own scene. The camera goes there once the character is in place: at the
-  // laptop when they sit, at the wardrobe when they stand in front of it, else at once.
-  const [settled, setSettled] = useState(false)
+  // laptop when they sit, at the guitar when they hold it, at the wardrobe when they stand in front
+  // of it, else at once.
+  const [settled, setSettled] = useState<SpotId | null>(null)
   const [shown, setShown] = useState<ViewName>('overview')
   const [at, setAt] = useState<ViewName | null>('overview')
-  const ready = active === 'laptop' ? settled : active === 'wardrobe' ? spot === 'wardrobe' || shown === 'wardrobe' : true
+  const ready = active === 'laptop' || active === 'guitar' ? settled === active : active === 'wardrobe' ? spot === 'wardrobe' || shown === 'wardrobe' : true
   const goal: ViewName = active && ready && 'view' in OBJECTS[active] ? active : 'overview'
   // A move that would turn the camera is a cut behind a short fade to dark.
   const curtain = goal !== shown && isCut(shown, goal) && !instant
@@ -269,7 +280,9 @@ export default function Scene({
           near: 0.05,
           far: 10,
         }}
-        onCreated={({ invalidate }) => {
+        onCreated={({ gl, invalidate }) => {
+          // Only the sleeping character uses it, to stay under the blanket.
+          gl.localClippingEnabled = true
           invalidateRef.current = invalidate
         }}
       >
@@ -283,7 +296,7 @@ export default function Scene({
         />
         <NightFade night={night} instant={instant} />
         <Suspense fallback={null}>
-          <Room url={models.room} hovered={reach} wardrobeOpen={doorsOpen} asleep={asleep} instant={instant} />
+          <Room url={models.room} hovered={active === 'guitar' ? null : reach} wardrobeOpen={doorsOpen} asleep={asleep} instant={instant} />
           <Character
             url={models.character}
             active={posing ? null : active}
@@ -294,6 +307,7 @@ export default function Scene({
             onReach={setReach}
             onSpot={setSpot}
             seated={seated}
+            playing={playing}
             onSettled={setSettled}
             asleep={asleep}
             unseen={UNSEEN.includes(shown)}

@@ -653,75 +653,263 @@ def smooth_outline(points, steps):
     return result
 
 
-def make_guitar(col, suffix, lod):
-    """Returns the stand and the guitar apart, so only the guitar tilts on hover."""
-    navy, wood, dark, cream = paint("navy"), paint("guitar"), paint("wood_dark"), paint("cream")
-    tube_sides = 6 if lod else 10
+# The acoustic guitar, in its own frame: X across, Z along the neck, the front faces -Y, the origin
+# at the bottom of the body. Real proportions: 0.645 m string length, neck joining at the 14th fret.
+# Everything is drawn full size, then scaled: a 3/4 guitar, so it fits the character's short arms.
+GUITAR_SIZE = 0.85  # SIZE in src/scene/playGuitar.ts
+GUITAR_LEAN = -6  # degrees, back against the stand
+GUITAR_DEPTH = 0.048  # half the body
+GUITAR_HOLE = Vector((0.0, 0.352))
+GUITAR_SADDLE, GUITAR_NUT = 0.203, 0.848
+# Right half of the outline, bottom to top: (x, z).
+GUITAR_HALF = [
+    (0.0, 0.0), (0.080, 0.006), (0.145, 0.036), (0.182, 0.095), (0.1865, 0.150), (0.1655, 0.213), (0.1335, 0.262),
+    (0.1200, 0.304), (0.1235, 0.350), (0.1365, 0.400), (0.130, 0.445), (0.096, 0.478), (0.046, 0.489), (0.0, 0.490),
+]
 
+
+def grain(name, light, dark, across=70.0, along=3.0, burst=None):
+    """Wood for the guitar: streaks along the neck. `burst` darkens the rim, from the "edge" attribute."""
+    mat = bpy.data.materials.get("bake_" + name)
+    if mat:
+        return mat
+    PALETTE.setdefault(name, light)
+    mat = paint(name)
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    where = nodes.new("ShaderNodeTexCoord")
+    turn = nodes.new("ShaderNodeMapping")
+    turn.inputs["Rotation"].default_value = (math.radians(-GUITAR_LEAN), 0, 0)
+    stretch = nodes.new("ShaderNodeMapping")
+    stretch.inputs["Scale"].default_value = (across, across, along)
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.0
+    noise.inputs["Detail"].default_value = 3.0
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.32, linear(dark)
+    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.62, linear(light)
+    links.new(where.outputs["Object"], turn.inputs["Vector"])
+    links.new(turn.outputs["Vector"], stretch.inputs["Vector"])
+    links.new(stretch.outputs["Vector"], noise.inputs["Vector"])
+    links.new(noise.outputs[0], ramp.inputs["Fac"])
+    color = ramp.outputs["Color"]
+    if burst:
+        edge = nodes.new("ShaderNodeAttribute")
+        edge.attribute_name = "edge"
+        fade = nodes.new("ShaderNodeMapRange")
+        fade.interpolation_type = "SMOOTHSTEP"
+        fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = 0.0, 0.062
+        fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 0.9, 0.0
+        mix = nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        rgba = [s for s in mix.inputs if s.type == "RGBA"]
+        links.new(edge.outputs["Fac"], fade.inputs["Value"])
+        links.new(fade.outputs["Result"], mix.inputs[0])
+        links.new(color, rgba[0])
+        rgba[1].default_value = linear(burst)
+        color = next(s for s in mix.outputs if s.type == "RGBA")
+    links.new(color, bsdf.inputs["Base Color"])
+    return mat
+
+
+def make_guitar_stand(col, suffix, lod):
+    navy = paint("navy")
+    sides = 6 if lod else 10
     st = Builder("guitar_stand" + suffix, col)
     joint = GUITAR + Vector((0, 0.10, 0.40))
     for side in (-1, 1):
-        st.tube(GUITAR + Vector((side * 0.16, 0.065, 0.0)), joint, 0.009, 0.009, navy, tube_sides)
-        st.tube(GUITAR + Vector((side * 0.085, 0.07, 0.085)), GUITAR + Vector((side * 0.085, -0.075, 0.085)), 0.009, 0.009, navy, tube_sides)
-        st.ball(GUITAR + Vector((side * 0.085, -0.078, 0.09)), 0.015, paint("red"), tube_sides)
-    st.tube(GUITAR + Vector((-0.145, 0.07, 0.085)), GUITAR + Vector((0.145, 0.07, 0.085)), 0.008, 0.008, navy, tube_sides)
-    st.tube(GUITAR + Vector((0, 0.27, 0.0)), joint, 0.009, 0.009, navy, tube_sides)
-    stand = st.finish(GUITAR)
+        st.tube(GUITAR + Vector((side * 0.16, 0.065, 0.0)), joint, 0.009, 0.009, navy, sides)
+        st.tube(GUITAR + Vector((side * 0.085, 0.07, 0.085)), GUITAR + Vector((side * 0.085, -0.075, 0.085)), 0.009, 0.009, navy, sides)
+        st.ball(GUITAR + Vector((side * 0.085, -0.078, 0.09)), 0.015, paint("red"), sides)
+    st.tube(GUITAR + Vector((-0.145, 0.07, 0.085)), GUITAR + Vector((0.145, 0.07, 0.085)), 0.008, 0.008, navy, sides)
+    st.tube(GUITAR + Vector((0, 0.27, 0.0)), joint, 0.009, 0.009, navy, sides)
+    return st.finish(GUITAR)
 
-    # Local frame: X across, Z along the neck, front faces -Y. Leans back 6 degrees.
+
+def make_guitar(col, suffix, lod):
+    """Returns the stand and the guitar apart: the character lifts the guitar off its stand."""
+    stand = make_guitar_stand(col, suffix, lod)
+    top = grain("guitar_top", "#dd9a4e", "#c67f38", 95, 2.5, burst="#5a2413")
+    side_wood = grain("guitar_side", "#7a3d22", "#5b2a17", 45, 3)
+    neck_wood = grain("guitar_neck", "#8a5030", "#6f3d24", 60, 3)
+    ebony = grain("guitar_ebony", "#3a2a24", "#291d1a", 80, 4)
+    guard = grain("guitar_guard", "#5e2417", "#2b1210", 45, 38)
+    for name, color in (("guitar_inside", "#3b2214"), ("guitar_steel", "#d5d2c8"), ("guitar_bronze", "#c79a5e"), ("guitar_bone", "#f1e6cf")):
+        PALETTE.setdefault(name, color)
+    inside, steel, bronze, bone = (paint("guitar_" + n) for n in ("inside", "steel", "bronze", "bone"))
+
     pivot = GUITAR + Vector((0, 0, 0.095))
-    frame = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-6), 4, "X")
+    frame = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(GUITAR_LEAN), 4, "X")
     g = Builder("guitar_body" + suffix, col)
-    half = [(0.075, 0.004), (0.145, 0.045), (0.174, 0.125), (0.155, 0.215), (0.112, 0.285), (0.116, 0.345), (0.128, 0.395), (0.105, 0.448), (0.045, 0.470)]
-    ring = smooth_outline(half + [(-x, z) for x, z in reversed(half)], 2 if lod else 5)
+    d = GUITAR_DEPTH
 
-    depth = 0.046
-    def body_layer(scale, y_front, y_back, mat, rim):
+    def loft(rings, mats, matrix=frame, smooth=False, caps=(True, True), closed=True):
+        """Skins a list of rings. `mats` is one material, or one per band."""
         part = bmesh.new()
-        center = Vector((0, 0.235))
-        pts = [center + (p - center) * scale for p in ring]
-        front = [part.verts.new((p.x, y_front, p.y)) for p in pts]
-        back = [part.verts.new((p.x, y_back, p.y)) for p in pts]
-        n = len(pts)
-        part.faces.new(front)
-        part.faces.new(list(reversed(back)))
-        for i in range(n):
-            part.faces.new((front[(i + 1) % n], front[i], back[i], back[(i + 1) % n]))
+        rows = [[part.verts.new(p) for p in ring] for ring in rings]
+        bands = []
+        for i in range(len(rows) - 1):
+            a, b, n = rows[i], rows[i + 1], len(rows[i])
+            for k in range(n if closed else n - 1):
+                bands.append((part.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])), i))
+        last = len(rows) - 2
+        if caps[0]:
+            bands.append((part.faces.new(rows[0][::-1]), 0))
+        if caps[1]:
+            bands.append((part.faces.new(rows[-1]), last))
         bmesh.ops.recalc_face_normals(part, faces=part.faces[:])
-        if rim and not lod:
-            edges = [e for e in part.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-6 and len(e.link_faces) == 2]
-            bmesh.ops.bevel(part, geom=edges, offset=rim, segments=2, profile=0.5, affect="EDGES")
-        g._add(part, mat, frame)
+        part.transform(matrix)
+        many = mats if isinstance(mats, list) else [mats] * (last + 1)
+        slots = [g._slot(m) for m in many]
+        for face, band in bands:
+            face.material_index, face.smooth = slots[band], smooth
+        mesh = bpy.data.meshes.new("part")
+        part.to_mesh(mesh)
+        part.free()
+        g.bm.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
 
-    body_layer(1.0, -depth, depth, dark, 0.006)
-    body_layer(0.95, -depth - 0.0015, -depth + 0.004, wood, 0)
+    # Body: one closed skin, from inside the sound hole, over the top, around the sides, to the back.
+    outline = smooth_outline(GUITAR_HALF + [(-x, z) for x, z in GUITAR_HALF[-2:0:-1]], 1 if lod else 2)
+    count = len(outline)
 
-    def disc(radius, z, y, mat, sides):
-        g.tube(frame @ Vector((0, y + 0.002, z)), frame @ Vector((0, y, z)), radius, radius, mat, sides)
+    def rim(inset, y):
+        points = []
+        for i, p in enumerate(outline):
+            along = (outline[(i + 1) % count] - outline[i - 1]).normalized()
+            q = p + Vector((-along.y, along.x)) * inset  # the outline runs counterclockwise
+            points.append((q.x, y, q.y))
+        return points
 
-    sides = 14 if lod else 28
-    disc(0.052, 0.305, -depth - 0.003, cream, sides)
-    disc(0.045, 0.305, -depth - 0.0045, navy, sides)
-    g.box((0, -depth - 0.006, 0.135), (0.125, 0.012, 0.022), dark, 0.003, 0 if lod else 2, frame)
-    g.box((0, -depth - 0.013, 0.138), (0.075, 0.004, 0.005), cream, matrix=frame)
+    def circle(radius, y):
+        points = []
+        for p in outline:
+            q = GUITAR_HOLE + (p - GUITAR_HOLE).normalized() * radius
+            points.append((q.x, y, q.y))
+        return points
 
-    # Neck, fingerboard, frets, headstock, and tuning pegs.
-    g.box((0, -depth + 0.012, 0.64), (0.046, 0.026, 0.40), dark, 0.007, 0 if lod else 2, frame)
-    g.box((0, -depth - 0.004, 0.60), (0.048, 0.008, 0.48), navy, 0.001, 0 if lod else 1, frame)
-    for i in range(6 if lod else 12):
-        z = 0.825 - 0.445 * (1 - 2 ** (-(i + 1) * (2 if lod else 1) / 12)) / (1 - 2 ** (-13 / 12))
-        g.box((0, -depth - 0.0088, z), (0.046, 0.0016, 0.003), cream, matrix=frame)
-    g.box((0, -depth - 0.006, 0.838), (0.046, 0.014, 0.006), cream, matrix=frame)
-    g.box((0, -depth + 0.008, 0.905), (0.066, 0.018, 0.135), dark, 0.006, 0 if lod else 2, frame)
+    def between(t):
+        return [tuple(Vector(a).lerp(Vector(b), t)) for a, b in zip(circle(0.0605, -d), rim(0.005, -d))]
+
+    if lod:
+        body = [
+            (circle(0.066, 0.02), inside), (circle(0.047, -d), ebony), (circle(0.052, -d), bone), (circle(0.058, -d), top),
+            (between(0.75), top), (rim(0.005, -d), bone), (rim(0.0, -d + 0.004), side_wood), (rim(0.0, d - 0.004), bone),
+            (rim(0.006, d), side_wood), (rim(0.05, d + 0.004), side_wood),
+        ]
+    else:
+        body = [
+            (circle(0.070, 0.026), inside), (circle(0.050, -d + 0.003), top), (circle(0.048, -d), top),
+            (circle(0.0505, -d), ebony), (circle(0.0525, -d), bone), (circle(0.0545, -d), ebony), (circle(0.0585, -d), bone),
+            (circle(0.0605, -d), top), (between(0.55), top), (between(0.85), top), (rim(0.005, -d), bone),
+            (rim(0.0015, -d), bone), (rim(0.0, -d + 0.0015), bone), (rim(0.0, -d + 0.006), side_wood),
+            (rim(0.0, d - 0.006), bone), (rim(0.0, d - 0.0015), bone), (rim(0.005, d), side_wood), (rim(0.055, d + 0.005), side_wood),
+        ]
+    loft([ring for ring, _ in body], [mat for _, mat in body[:-1]])
+
+    # Pickguard, on the treble side of the hole.
+    arc = [math.radians(a) for a in ((28, -20, -72) if lod else (30, 8, -14, -36, -58, -78))]
+    shape = [(GUITAR_HOLE.x + 0.0625 * math.cos(a), GUITAR_HOLE.y + 0.0625 * math.sin(a)) for a in arc]
+    shape += [(0.034, 0.274), (0.058, 0.259), (0.080, 0.256), (0.095, 0.266), (0.101, 0.285), (0.099, 0.310), (0.091, 0.338), (0.078, 0.364)]
+    loft([[(x, -d - 0.0014, z) for x, z in shape], [(x, -d, z) for x, z in shape]], guard, caps=(True, False))
+
+    # Neck with a heel, half round behind and flat under the fingerboard.
+    def width(z):
+        return 0.0435 + (0.0575 - 0.0435) * (GUITAR_NUT - z) / (GUITAR_NUT - 0.406)
+
+    steps = 5 if lod else 9
+    sections = [(0.480, 0.086, 0.8), (0.502, 0.080, 0.8), (0.522, 0.048, 0.92), (0.550, 0.026, 1.0), (0.600, 0.0225, 1.0), (GUITAR_NUT, 0.0200, 1.0)]
+    rings = []
+    for z, deep, narrow in sections[:: 1]:
+        turns = [math.pi * k / (steps - 1) for k in range(steps)]
+        half = width(z) / 2
+        rings.append([(half * math.cos(a) * (1 - (1 - narrow) * math.sin(a)), -d + deep * math.sin(a) ** 0.85, z) for a in turns])
+    loft(rings, neck_wood, smooth=True)
+
+    def plate(z0, z1, y0, y1, mat, trim=0.0):
+        """A strip across the neck, following its taper. The hidden underside is left out."""
+        a, b = width(z0) / 2 - trim, width(z1) / 2 - trim
+        front = [(-a, y1, z0), (a, y1, z0), (b, y1, z1), (-b, y1, z1)]
+        back = [(-a, y0, z0), (a, y0, z0), (b, y0, z1), (-b, y0, z1)]
+        loft([front, back], mat, caps=(True, False))
+
+    board = -d - 0.006
+    plate(0.406, GUITAR_NUT - 0.003, -d, board, ebony)
+    plate(GUITAR_NUT - 0.003, GUITAR_NUT + 0.002, -d, board - 0.003, bone)
+    scale = GUITAR_NUT - GUITAR_SADDLE
+
+    def fret(number):
+        return GUITAR_NUT - scale * (1 - 2 ** (-number / 12))
+
+    for number in (1, 3, 5, 7, 9, 12, 14) if lod else range(1, 20):
+        z = fret(number)
+        plate(z - 0.0009, z + 0.0009, board, board - 0.0012, steel, 0.0006)
+    dots = [(3, 0), (5, 0), (7, 0), (9, 0), (12, -0.011), (12, 0.011), (15, 0)]
+    for number, x in dots:
+        z, r, n = (fret(number) + fret(number - 1)) / 2, 0.0032, 4 if lod else 8
+        disc = [(x + r * math.cos(2 * math.pi * k / n), board - 0.0004, z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        loft([disc, [(px, board, pz) for px, _, pz in disc]], bone, caps=(True, False))
+
+    # Headstock, leaning back, with a dark face, a small inlay, and three tuners a side.
+    head = frame @ Matrix.Translation((0, -d - 0.001, GUITAR_NUT)) @ Matrix.Rotation(math.radians(-13), 4, "X")
+    crown = [(0.0215, 0.0), (0.0235, 0.016), (0.0330, 0.036), (0.0350, 0.095), (0.0385, 0.146), (0.0330, 0.158), (0.0140, 0.153)]
+    crown = crown + [(0.0, 0.161)] + [(-x, z) for x, z in crown[::-1]]
+    middle = Vector((0.0, 0.085))
+    smaller = [middle + (Vector(p) - middle) * 0.94 for p in crown]
+    loft(
+        [[(p.x, -0.0010, p.y) for p in smaller], [(x, 0.0008, z) for x, z in crown], [(x, 0.0145, z) for x, z in crown]],
+        [ebony, neck_wood], head,
+    )
+    gem = [(0.0, 0.128), (0.0045, 0.139), (0.0, 0.150), (-0.0045, 0.139)]
+    loft([[(x, -0.0016, z) for x, z in gem], [(x, -0.0009, z) for x, z in gem]], bone, head, caps=(True, False))
+    posts = {}
     for side in (-1, 1):
-        for i in range(3):
-            z = 0.865 + i * 0.038
-            start, end = Vector((side * 0.030, -depth + 0.008, z)), Vector((side * 0.052, -depth + 0.008, z))
-            g.tube(frame @ start, frame @ end, 0.0035, 0.007, cream, 5 if lod else 8)
+        for i, z in enumerate((0.046, 0.083, 0.120)):
+            x = side * 0.0205
+            posts[side, i] = head @ Vector((x, -0.0085, z))
+            g.tube(head @ Vector((x, 0.0, z)), head @ Vector((x, -0.0115, z)), 0.0032, 0.0028, steel, 5 if lod else 7)
+            if not lod:
+                g.tube(head @ Vector((x, 0.0, z)), head @ Vector((x, -0.0026, z)), 0.0060, 0.0056, steel, 8)
+            g.tube(head @ Vector((side * 0.030, 0.0085, z)), head @ Vector((side * 0.050, 0.0085, z)), 0.0022, 0.0022, steel, 4 if lod else 5)
+            key = bmesh.new()
+            bmesh.ops.create_uvsphere(key, u_segments=4 if lod else 8, v_segments=3 if lod else 5, radius=1.0)
+            g._add(key, bone, head @ Matrix.Translation((side * 0.0555, 0.0085, z)) @ Matrix.Diagonal((0.0085, 0.0040, 0.0105, 1.0)), smooth=True)
+
+    # Bridge with a saddle and string pins.
+    belly = [(-0.076, 0.186), (-0.040, 0.183), (0.0, 0.172), (0.040, 0.183), (0.076, 0.186), (0.078, 0.200), (0.052, 0.211), (-0.052, 0.211), (-0.078, 0.200)]
+    heart = Vector((0.0, 0.194))
+    lifted = [heart + (Vector(p) - heart) * 0.95 for p in belly]
+    loft([[(p.x, -d - 0.0075, p.y) for p in lifted], [(x, -d - 0.0055, z) for x, z in belly], [(x, -d, z) for x, z in belly]], ebony, caps=(True, False))
+    g.box((0, -d - 0.0090, GUITAR_SADDLE), (0.074, 0.0050, 0.0030), bone, matrix=frame)
+
+    # Strings, low E on the left as seen from the front, from the pins to the tuning posts.
     for i in range(6):
-        x = -0.0175 + i * 0.007
-        g.box((x, -depth - 0.0125, 0.489), (0.0013, 0.0013, 0.70), cream, matrix=frame)
-    return [stand, g.finish(pivot)]
+        spread = i / 5 - 0.5
+        thick = 0.00105 - 0.00009 * i
+        mat = bronze if i < 4 else steel
+        pin = frame @ Vector((spread * 0.054, -d - 0.0070, 0.189))
+        saddle = frame @ Vector((spread * 0.054, -d - 0.0120, GUITAR_SADDLE))
+        nut = frame @ Vector((spread * 0.0350, board - 0.0036, GUITAR_NUT))
+        post = posts[(-1, i) if i < 3 else (1, 5 - i)]
+        for start, end in ((pin, saddle), (saddle, nut), (nut, post)):
+            g.tube(start, end, thick, thick, mat, 3, capped=False)
+        if not lod:
+            g.ball(pin, 0.0030, bone, 5)
+
+    g.bm.transform(Matrix.Translation(pivot) @ Matrix.Scale(GUITAR_SIZE, 4) @ Matrix.Translation(-pivot))
+    body_mesh = g.finish(pivot)
+    # How far each point of the top is from the rim, in meters, for the sunburst.
+    back = frame.inverted() @ Matrix.Translation(pivot) @ Matrix.Scale(1 / GUITAR_SIZE, 4)
+    edge = body_mesh.data.attributes.new("edge", "FLOAT", "POINT")
+    for vertex in body_mesh.data.vertices:
+        p = back @ vertex.co
+        flat, best = Vector((p.x, p.z)), 1.0
+        for i in range(count):
+            a, b = outline[i - 1], outline[i]
+            t = min(1.0, max(0.0, (flat - a).dot(b - a) / max((b - a).length_squared, 1e-12)))
+            best = min(best, (flat - a - (b - a) * t).length)
+        edge.data[vertex.index].value = best
+    return [stand, body_mesh]
 
 
 SHADE_TOP = LAMP + Vector((0.20, -0.10, 0.40))
@@ -781,6 +969,9 @@ def widen_slivers(objects, size, pixels=2.5):
     for obj in objects:
         uv = obj.data.uv_layers["UVMap"].data
         for poly in obj.data.polygons:
+            # The guitar's top is one flat piece. Widening its long faces would cut it into wedges.
+            if "guitar_top" in obj.data.materials[poly.material_index].name:
+                continue
             loops = list(poly.loop_indices)
             points = [uv[i].uv.copy() for i in loops]
             edges = [points[i] - points[i - 1] for i in range(len(points))]
@@ -821,11 +1012,35 @@ def count_black(objects, image):
     return found
 
 
+def pad_thin_parts(obj):
+    """Guitar strings, frets, and the inlaid edging are thinner than a pixel or two, so in place they bake
+    smeared. Each is one plain color, so each face gets a small patch of its own instead."""
+    uv = obj.data.uv_layers["UVMap"].data
+    thin = [m.name.endswith(("steel", "bronze", "bone", "ebony")) for m in obj.data.materials]
+    flat = whole = 0.0
+    for poly in obj.data.polygons:
+        points = [uv[i].uv for i in poly.loop_indices]
+        flat += abs(sum(points[i - 1].cross(points[i]) for i in range(len(points)))) / 2
+        whole += poly.area
+    meter = math.sqrt(flat / whole)  # UV length of one meter
+    for poly in obj.data.polygons:
+        if not thin[poly.material_index] or len(poly.loop_indices) != 4:
+            continue
+        a, b, c = (obj.data.vertices[i].co for i in poly.vertices[:3])
+        sides = [(a - b).length, (b - c).length]
+        if min(sides) > 0.0065:
+            continue
+        w, h = (min(0.010, max(0.006, side)) * meter for side in sides)
+        x = 50.0 + poly.index  # apart from the rest, so packing sees an island of its own
+        for i, (u, v) in zip(poly.loop_indices, ((0, 0), (w, 0), (w, h), (0, h))):
+            uv[i].uv = (x + u, v)
+
+
 def unwrap(objects, size):
     """One shared atlas. Detail near the camera gets more pixels than unseen walls."""
     weight = {
         "laptop": 3.6, "desk_lamp": 2.6, "desk": 1.9, "bookshelf": 1.9, "bed": 1.3, "room_shell": 1.0,
-        "guitar_body": 2.3, "guitar_stand": 1.3, "wardrobe": 1.2, "chair": 1.7,
+        "guitar_body": 3.0, "guitar_stand": 1.3, "wardrobe_handle": 3.6, "wardrobe": 1.2, "chair": 1.7,
         "sleep_cover": 0.9, "sketchbook": 3.2, "currently_stack": 2.4, "picture_frame": 2.8,
     }
     bpy.ops.object.select_all(action="DESELECT")
@@ -840,6 +1055,8 @@ def unwrap(objects, size):
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
     for obj in objects:
+        if obj.name.startswith("guitar_body"):
+            pad_thin_parts(obj)
         factor = next(v for k, v in weight.items() if obj.name.startswith(k))
         uv = obj.data.uv_layers["UVMap"].data
         for poly in obj.data.polygons:
@@ -848,10 +1065,9 @@ def unwrap(objects, size):
             # The wall behind the camera and the ceiling are never on screen.
             if obj.name.startswith("room_shell") and (center.y < -1.79 or center.z > 2.59):
                 scale = 0.25
-            # Frets and tuning pegs are too thin to survive at the normal size.
-            if obj.name.startswith("guitar_body") and poly.area < 4e-4:
-                if obj.data.materials[poly.material_index].name.startswith("bake_cream"):
-                    scale *= 3.0
+            # The guitar has a close view of its own, so the grain of its top needs more pixels.
+            if "guitar_top" in obj.data.materials[poly.material_index].name:
+                scale = 4.6
             for loop in poly.loop_indices:
                 uv[loop].uv *= scale
             # The narrow bevels around the door panels unwrap thinner than a pixel, so the bake
@@ -869,14 +1085,16 @@ def unwrap(objects, size):
                     for i in loops:
                         uv[i].uv.y = cy + (uv[i].uv.y - cy) * (0.08 * width / height)
     pack(size)
-    # Only the small phone atlas needs this. On the 1024 px one it costs sharpness for nothing.
+    # Everything on the small phone atlas needs this. On the 1024 px one it costs sharpness for nothing,
+    # except on the guitar, with its strings, frets, and inlaid edging, and on the small wardrobe handle.
     # Widening makes the atlas a little fuller and so everything a little smaller, hence twice.
-    for _ in range(2 if size <= 512 else 0):
-        if widen_slivers(objects, size):
+    fine = objects if size <= 512 else [o for o in objects if o.name.startswith(("guitar_body", "wardrobe_handle"))]
+    for _ in range(2):
+        if widen_slivers(fine, size, 2.5 if size <= 512 else 3.5):
             pack(size)
 
 
-def bake(scene, objects, image, samples):
+def bake(scene, objects, image, samples, clear=True):
     materials = {m for o in objects for m in o.data.materials}
     for mat in materials:
         nodes = mat.node_tree.nodes
@@ -889,7 +1107,7 @@ def bake(scene, objects, image, samples):
     scene.cycles.use_denoising = False
     scene.cycles.max_bounces = 5
     scene.render.bake.margin = 3
-    scene.render.bake.use_clear = True
+    scene.render.bake.use_clear = clear
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
@@ -960,7 +1178,15 @@ def bake_pass(scene, objects, name, size, atlas_dir, samples, night):
     for light in bpy.data.collections["bake_only"].objects:
         light.hide_render = light.name.startswith(NIGHT) != night
     raw = bpy.data.images.new("bake_raw_" + name, size, size, alpha=False, float_buffer=True)
-    bake(scene, objects, raw, samples)
+    # The guitar can be lifted off its stand, so the room is baked without it and keeps no shadow of it.
+    lifted = [o for o in objects if o.name.startswith("guitar_body")]
+    for obj in lifted:
+        obj.hide_render = True
+    bake(scene, [o for o in objects if o not in lifted], raw, samples)
+    for obj in lifted:
+        obj.hide_render = False
+    if lifted:
+        bake(scene, lifted, raw, samples, clear=False)
     clean = denoise(raw, f"{atlas_dir}/{name}.png")
     pixels = np.empty(size * size * 4, dtype=np.float32)
     clean.pixels.foreach_get(pixels)
@@ -994,6 +1220,8 @@ def bake_set(scene, objects, atlas_name, size, atlas_dir, samples):
 
 
 def assign(obj, mat):
+    if "edge" in obj.data.attributes:  # only the guitar's bake needs it
+        obj.data.attributes.remove(obj.data.attributes["edge"])
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     for poly in obj.data.polygons:

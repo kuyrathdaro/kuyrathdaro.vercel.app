@@ -4,6 +4,8 @@ import {
   AnimationMixer,
   Euler,
   MathUtils,
+  Mesh,
+  Plane,
   Quaternion,
   SkinnedMesh,
   Vector3,
@@ -11,11 +13,25 @@ import {
   type AnimationClip,
   type Object3D,
 } from 'three'
+import { onPlayed } from '../components/scenes/pluck'
 import { makeEyelids } from './eyelids'
 import { objectInReach, spotAt } from './interact'
-import { findArm, reachKeys, type Arm } from './reachKeys'
+import {
+  FretHand,
+  holdWithArms,
+  leanOf,
+  liftOf,
+  PICK_SECONDS,
+  pickUpBody,
+  placeGuitar,
+  PLAY_LOOK,
+  PUT_BACK_SECONDS,
+  restGuitar,
+  StrumHand,
+} from './playGuitar'
+import { findArm, reachKeys, turnBone, type Arm } from './reachKeys'
 import { characterMaterials, setOpacity } from './useOutfitFade'
-import { CHAIR_SPOT, LYING, OBJECTS, SEAT, type ObjectId, type SpotId } from './views'
+import { BLANKET_EDGE, CHAIR_SPOT, LYING, OBJECTS, SEAT, type ObjectId, type SpotId } from './views'
 import type { Walker } from './walker'
 
 type Acting = {
@@ -35,7 +51,9 @@ type Acting = {
   onSpot: (id: SpotId | null) => void
   /** Sitting on the desk chair at the laptop. */
   seated: boolean
-  onSettled: (settled: boolean) => void
+  /** Takes the guitar and plays it. When this ends, it goes back on the stand. */
+  playing: boolean
+  onSettled: (at: SpotId | null) => void
   asleep: boolean
   unseen: boolean
 }
@@ -60,6 +78,8 @@ const TYPE_SECONDS = 6
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
 const SETTLED = 1e-3
+/** Keeps what is on the pillow side of the raised blanket's edge. */
+const BLANKET = new Plane(new Vector3(0, 0, -1), BLANKET_EDGE)
 
 /** Walk cycle swing at full speed, in radians: calm steps, no running. */
 const THIGH_SWING = MathUtils.degToRad(22)
@@ -78,6 +98,14 @@ const POSE_BONES = [
   'forearm.R',
   'hand.L',
   'hand.R',
+  'fingers_01.L',
+  'fingers_01.R',
+  'fingers_02.L',
+  'fingers_02.R',
+  'index.L',
+  'index.R',
+  'thumb.L',
+  'thumb.R',
 ] as const
 
 const deg = MathUtils.degToRad
@@ -138,13 +166,17 @@ const axisAngle = (angle: number) => new Quaternion().setFromAxisAngle(RIGHT, an
 export function useActing(
   root: Object3D,
   clips: AnimationClip[],
-  { active, waves, instant, walker, body, onReach, onSpot, seated, onSettled, asleep, unseen }: Acting,
+  { active, waves, instant, walker, body, onReach, onSpot, seated, playing, onSettled, asleep, unseen }: Acting,
 ) {
   const invalidate = useThree((state) => state.invalidate)
   const scene = useThree((state) => state.scene)
   const chair = useRef<Object3D | null>(null)
+  const guitar = useRef<Object3D | null>(null)
+  const guitarShadow = useRef<Object3D | null>(null)
+  const strumHand = useRef(new StrumHand())
+  const fretHand = useRef(new FretHand())
   const rig = useRef<Rig | null>(null)
-  const now = useRef({ sit: 0, settled: false, seen: 1, typed: 0, waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null, spot: null as SpotId | null })
+  const now = useRef({ sit: 0, play: 0, settled: null as SpotId | null, seen: 1, typed: 0, waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null, spot: null as SpotId | null })
 
   useEffect(() => {
     const pointClip = clips.find(({ name }) => name === 'point')
@@ -181,7 +213,41 @@ export function useActing(
     }
   }, [root, clips, invalidate])
 
-  useEffect(() => invalidate(), [active, instant, seated, asleep, unseen, invalidate])
+  useEffect(() => invalidate(), [active, instant, seated, playing, asleep, unseen, invalidate])
+
+  // The hands follow what the visitor plays. In still mode the left hand is at its chord at once,
+  // and the right hand rests: only the sound plays.
+  useEffect(() => {
+    if (!playing) return
+    const [right, left] = [strumHand.current, fretHand.current]
+    const forget = onPlayed({
+      onPlay: (string) => {
+        if (instant) return
+        right.play(string)
+        invalidate()
+      },
+      onChord: (frets) => {
+        left.hold(frets)
+        if (instant) left.settle()
+        invalidate()
+      },
+    })
+    return () => {
+      forget()
+      right.stop()
+    }
+  }, [playing, instant, invalidate])
+
+  // Asleep, nothing of the character is drawn under the blanket, so no hood string or button can
+  // poke through it, whatever they wear.
+  useEffect(() => {
+    if (!asleep) return
+    const materials = characterMaterials(root)
+    for (const material of materials) material.clippingPlanes = [BLANKET]
+    return () => {
+      for (const material of materials) material.clippingPlanes = null
+    }
+  }, [root, asleep])
 
   useEffect(() => {
     if (waves === 0) return
@@ -205,12 +271,24 @@ export function useActing(
     const step = Math.min(delta, 1 / 20)
     const current = now.current
     // Getting up comes first: a walk asked for from the chair starts once they stand.
-    if (instant) current.sit = Number(seated)
-    const walking = current.sit > 0 ? walker.moving : walker.update(step)
+    if (instant) {
+      current.sit = Number(seated)
+      current.play = Number(playing)
+    }
+    // The same goes for the guitar: it is back on its stand before a walk starts.
+    const walking = current.sit > 0 || current.play > 0 ? walker.moving : walker.update(step)
+    if (playing) current.play = Math.min(1, current.play + step / PICK_SECONDS)
+    else current.play = Math.max(0, current.play - step / PUT_BACK_SECONDS)
     if (seated) current.sit = Math.min(1, current.sit + step / SIT_SECONDS)
     else current.sit = Math.max(0, current.sit - step / STAND_SECONDS)
-    if (instant) current.sit = Number(seated)
-    const { sit } = current
+    if (instant) {
+      current.sit = Number(seated)
+      current.play = Number(playing)
+    }
+    const { sit, play } = current
+    const picking = play > 0 ? pickUpBody(play, walker) : null
+    // Both hands advance, so no short cut with || between the two calls.
+    const handsMoving = [strumHand.current.update(step), fretHand.current.update(step)].includes(true)
     const lower = MathUtils.smootherstep(sit, 0.2, 0.6)
     const swivel = MathUtils.smootherstep(sit, 0.55, 0.93)
     if (sit < 1) current.typed = 0
@@ -223,13 +301,31 @@ export function useActing(
         MathUtils.lerp(walker.z, SEAT.z, lower),
       )
       body.current.rotation.set(0, lerpHeading(walker.heading, onSeat, lower), 0)
+      if (picking) {
+        body.current.position.set(picking.x, 0, picking.z)
+        body.current.rotation.set(0, picking.heading, 0)
+      }
       if (asleep) {
         body.current.position.set(LYING.x, LYING.y, LYING.z)
         body.current.rotation.set(-Math.PI / 2, 0, 0)
       }
     }
 
-    const settledIn = sit >= 0.93
+    // The one guitar mesh in the room moves; there is no copy of it.
+    guitar.current ??= scene.getObjectByName('guitar_body') ?? scene.getObjectByName('guitar_body_lod1') ?? null
+    guitarShadow.current ??= scene.getObjectByName('guitar_shadow') ?? null
+    if (guitar.current && body.current) {
+      if (picking) placeGuitar(guitar.current, body.current, play)
+      else if (guitar.current.userData.taken) restGuitar(guitar.current)
+      guitar.current.userData.taken = play > 0
+    }
+    if (guitarShadow.current instanceof Mesh) {
+      const left = 1 - liftOf(play)
+      guitarShadow.current.visible = left > 0
+      guitarShadow.current.material.opacity = left
+    }
+
+    const settledIn = sit >= 0.93 ? 'laptop' : play >= 0.94 ? 'guitar' : null
     if (settledIn !== current.settled) {
       current.settled = settledIn
       onSettled(settledIn)
@@ -242,15 +338,15 @@ export function useActing(
       chair.current.rotation.y = lerpHeading(SEAT.facing, CHAIR_SPOT.facing, out) - SEAT.facing
     }
 
-    // On the chair, E is for getting up, not for what else is near.
-    const reach = sit > 0 ? 'laptop' : objectInReach(walker)
+    // On the chair, E is for getting up, not for what else is near. The same goes for the guitar.
+    const reach = sit > 0 ? 'laptop' : play > 0 ? 'guitar' : objectInReach(walker)
     if (reach !== current.reach) {
       current.reach = reach
       onReach(reach)
     }
     let spot = walker.standing ? spotAt(walker.x, walker.z) : null
-    // Turn the back to the chair before sitting down.
-    if (spot === 'laptop' && walker.moving) spot = null
+    // Turn the back to the chair before sitting down, and face the guitar before taking it.
+    if ((spot === 'laptop' || (spot === 'guitar' && play === 0)) && walker.moving) spot = null
     if (spot !== current.spot) {
       current.spot = spot
       onSpot(spot)
@@ -279,6 +375,8 @@ export function useActing(
       ? PILLOW_LOOK
       : seated
       ? SEATED_LOOK
+      : play > 0.6
+      ? PLAY_LOOK
       : lookAngles(current.waving || walking || sit > 0 ? null : active, walker)
     if (instant || asleep) {
       current.turn = look.turn
@@ -291,6 +389,8 @@ export function useActing(
       !walking &&
       current.seen === seen &&
       current.sit === Number(seated) &&
+      current.play === Number(playing) &&
+      !handsMoving &&
       (!seated || instant || current.typed >= TYPE_SECONDS) &&
       !(current.waving && !instant) &&
       Math.abs(current.turn - look.turn) + Math.abs(current.nod - look.nod) < SETTLED
@@ -315,9 +415,10 @@ export function useActing(
     // Walk cycle: legs swing opposite each other, each knee folds back while its leg
     // passes forward under the body (so the foot clears the floor and never kicks up), arms swing
     // against the legs. It fades in and out with the walking speed. Not in still mode.
-    const amount = instant ? 0 : Math.min(1, walker.speed) * walker.stride
+    // Taking the guitar uses it too, for the step in and the step round.
+    const amount = instant ? 0 : picking ? picking.stride : Math.min(1, walker.speed) * walker.stride
     if (amount > 0) {
-      const angle = walker.phase * Math.PI * 2
+      const angle = (picking ? picking.phase : walker.phase) * Math.PI * 2
       const swing = Math.sin(angle) * amount
       const bend = (side: number) => Math.max(0, -side * Math.cos(angle)) * KNEE_BEND * amount
       const offsets: Record<string, number> = {
@@ -350,6 +451,13 @@ export function useActing(
       // Typing starts and ends softly, then the hands rest.
       const tap = instant ? 0 : MathUtils.smoothstep(Math.min(current.typed, TYPE_SECONDS - current.typed), 0, 0.5)
       if (hands > 0) for (const arm of arms) reachKeys(arm, hands, current.typed, tap)
+    }
+
+    if (picking && body.current && guitar.current) {
+      const spine = limbs.find(({ bone }) => bone.name === 'spine')
+      const sideways = RIGHT.clone().applyQuaternion(body.current.getWorldQuaternion(new Quaternion()))
+      if (spine) turnBone(spine.bone, new Quaternion().setFromAxisAngle(sideways, leanOf(play)))
+      holdWithArms(arms, guitar.current, body.current, play, strumHand.current, fretHand.current)
     }
 
     if (head.parent) {
