@@ -18,6 +18,8 @@ const ARRIVED = 0.04
 const TOES = 0.18
 const HEELS = 0.1
 const STEP_REACH = 0.28
+/** Steps shorten this much early, so they are short in time after a turn or on a slow frame. */
+const EARLY = 0.06
 /** Looking this far ahead for furniture to walk along instead of into. */
 const PROBE = 0.05
 
@@ -179,9 +181,9 @@ export class Walker {
     // Speed up softly, slow down softly, and slow before the end of a clicked walk.
     // Facing away from the way to go, the character turns first, then walks.
     const facing = Math.max(0, Math.cos(turnLeft))
-    const ahead = roomAhead(this, this.heading, TOES + STEP_REACH)
-    const behind = roomAhead(this, this.heading + Math.PI, HEELS + STEP_REACH)
-    const stride = MathUtils.clamp(Math.min(ahead - TOES, behind - HEELS) / STEP_REACH, 0, 1)
+    const ahead = roomAhead(this, this.heading, TOES + STEP_REACH + EARLY)
+    const behind = roomAhead(this, this.heading + Math.PI, HEELS + STEP_REACH + EARLY)
+    const stride = MathUtils.clamp((Math.min(ahead - TOES, behind - HEELS) - EARLY) / STEP_REACH, 0, 1)
     this.stride += MathUtils.clamp(stride - this.stride, -8 * dt, 3 * dt)
     const pace = 0.4 + 0.6 * this.stride
     const target = want ? SPEED * pace * facing * Math.min(1, Math.sqrt(2 * DECELERATION * remaining)) : 0

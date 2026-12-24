@@ -8,8 +8,10 @@ type Rect = { minX: number; maxX: number; minZ: number; maxZ: number }
 const CLEARANCE = 0.3
 /** Tighter where the walk to the chair needs it: the feet fit under the desk and the seat. */
 const CLOSE = 0.2
-/** Half the space the two legs take, side to side. */
-const LEGS = 0.12
+/** Wider in front of the wardrobe: it is tall, so a swinging arm must clear the doors too. */
+const ARMS = 0.36
+/** Half the space the two legs take, side to side, shoes included. */
+const LEGS = 0.15
 
 /**
  * The back part of the room only. z stays at or behind 0, so the character is always at least
@@ -29,7 +31,8 @@ const FURNITURE: Record<string, Rect> = {
 
 const BLOCKERS: Rect[] = Object.entries(FURNITURE).map(([name, r]) => {
   const room = name === 'desk' || name === 'chair' ? CLOSE : CLEARANCE
-  return { minX: r.minX - room, maxX: r.maxX + room, minZ: r.minZ - room, maxZ: r.maxZ + room }
+  const front = name === 'wardrobe' ? ARMS : room
+  return { minX: r.minX - room, maxX: r.maxX + front, minZ: r.minZ - room, maxZ: r.maxZ + room }
 })
 
 const inside = (r: Rect, { x, z }: Point) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ
