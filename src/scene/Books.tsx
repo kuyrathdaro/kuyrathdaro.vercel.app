@@ -19,12 +19,12 @@ const placed = books.slice(0, lowerCount + SHELF.upper.capacity).reduce<
   const height = 0.205 + 0.014 * ((index * 3) % 5)
   const previous = list.at(-1)
   const startsRow = !previous || index === lowerCount
-  const start = startsRow ? board.startX : previous.position[0] + previous.scale[0] / 2 + GAP
+  const start = startsRow ? board.startZ : previous.position[2] - previous.scale[2] / 2 - GAP
   list.push({
     id: book.id,
     color: new Color(book.spine),
-    position: [start + thickness / 2, board.y + height / 2, SHELF.frontZ - 0.005 - DEPTH / 2],
-    scale: [thickness, height, DEPTH],
+    position: [SHELF.frontX - 0.005 - DEPTH / 2, board.y + height / 2, start - thickness / 2],
+    scale: [DEPTH, height, thickness],
   })
   return list
 }, [])
@@ -32,8 +32,8 @@ const placed = books.slice(0, lowerCount + SHELF.upper.capacity).reduce<
 /** A unit box with darker sides, standing in for baked light. */
 function makeBookGeometry() {
   const geometry = new BoxGeometry(1, 1, 1)
-  // Face order in BoxGeometry: +x, -x, +y, -y, +z (spine, facing the camera), -z.
-  const shade = [0.62, 0.62, 0.85, 0.4, 0.94, 0.4]
+  // Face order in BoxGeometry: +x (spine, facing into the room), -x, +y, -y, +z, -z.
+  const shade = [0.94, 0.4, 0.85, 0.4, 0.62, 0.62]
   geometry.setAttribute(
     'color',
     new Float32BufferAttribute(shade.flatMap((value) => Array(12).fill(value)), 3),

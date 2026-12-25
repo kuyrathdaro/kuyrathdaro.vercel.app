@@ -50,12 +50,12 @@ Phone LOD versions are named with a `_lod1` suffix. These numbers are starting p
 - Desk is the focal point, facing the camera, slightly left of center to leave room for the guitar.
 - Gaming chair centered in front of the laptop, square to the desk. Its back stops at about 1 m, so the laptop screen stays in view.
 - Bed along the right wall, low and simple, with the headboard against the back wall under the window.
-- Wardrobe against the left wall (X -2.0 to -1.49, Y 0.0 to 0.84), doors facing into the room.
+- Wardrobe against the left wall (X -2.0 to -1.49, Y -0.32 to 0.52), doors facing into the room.
 - Guitar on a stand by the window, in the gap between the desk and the bed. The desk must not hide it from the camera. Leave standing room in front of it.
 - Keep a clear walking path, about 0.5 m wide, from the character to the guitar, chair, wardrobe, and bed. The character passes in front of the chair and stays behind y = 0.
-- Tall bookshelf against the back wall, left of the desk (X -1.74 to -1.16, 1.85 m high), facing the camera, with books as instanced boxes on the third and fourth boards. `build_room.py` still models both at their old spots and `place()` moves them, so change `SHELF_AT` and `WARDROBE_AT`.
+- Tall bookshelf against the left wall, beside the wardrobe (Y 0.86 to 1.44, 1.85 m high), facing into the room, with books as instanced boxes on the third and fourth boards. `build_room.py` still models both at their old spots and `place()` moves them, so change `SHELF_AT` and `WARDROBE_AT`.
 - `sleep_cover` is the blanket raised over a lying body. The site hides it until the character sleeps.
-- Picture frame on the back wall above the desk (center -0.14, 1.79, 1.56; 0.66 x 0.48 m), with a placeholder painting built from simple shapes.
+- Picture frame on the back wall above the desk (center -0.38, 1.79, 1.56; 0.66 x 0.48 m), with a placeholder painting built from simple shapes.
 - Anything the visitor can click must be inside the fixed camera view. The foot of the bed and the front half of the room are not.
 - Lamp on the desk.
 - Use the layout in blender/reference/room_blockout_reference.svg if it exists. If not, ask before placing objects.

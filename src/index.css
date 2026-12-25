@@ -796,10 +796,8 @@ a {
   min-height: 8rem;
 }
 
-/* Playing the guitar, like in a game: the chord stick on the left, the strings on the right, and
-   the character between them. */
-.chords,
-.strum-pad {
+/* Playing the guitar, like in a game: only the chord wheel, beside the character. */
+.chords {
   position: absolute;
   bottom: 1rem;
   display: grid;
@@ -809,25 +807,16 @@ a {
   /* A drag plays. It never scrolls, zooms, or selects. */
   touch-action: none;
   user-select: none;
-}
-
-.chords {
   left: max(0.75rem, 50cqw - 34rem);
 }
 
-.strum-pad {
-  right: max(0.75rem, 50cqw - 34rem);
-}
-
-.chords button,
-.strum-pad button {
+.chords button {
   color: inherit;
   background: rgb(29 36 51 / 0.88);
   border: 0;
 }
 
-.chords kbd,
-.strum-pad kbd {
+.chords kbd {
   font: inherit;
   font-size: 0.8125rem;
   opacity: 0.65;
@@ -898,53 +887,8 @@ a {
   transition: none;
 }
 
-.strum-pad .strum {
-  min-height: 2.75rem;
-  border-radius: 999px;
-}
-
-.strum-pad .strum:hover,
 .chord-sets button:hover {
   background: #1d2433;
-}
-
-.strum-pad .strum strong {
-  color: #eeb33c;
-}
-
-/* Low E on top, as the player sees it, so a swipe down is a strum down. */
-.strings {
-  display: grid;
-  grid-template-rows: repeat(6, 1fr);
-  aspect-ratio: 1;
-  overflow: hidden;
-  background: rgb(29 36 51 / 0.82);
-  border-radius: 1rem;
-  cursor: pointer;
-}
-
-.strings button {
-  display: grid;
-  grid-template-columns: 1.6rem 1fr;
-  align-items: center;
-  min-height: 0;
-  padding: 0;
-  font-size: 0.9375rem;
-  background: none;
-  border-radius: 0;
-  cursor: inherit;
-}
-
-.strings i {
-  background: #e8c98a;
-}
-
-.strings button:hover {
-  background: rgb(245 241 230 / 0.1);
-}
-
-.strings button[data-muted='true'] {
-  opacity: 0.45;
 }
 
 /* Asleep: the room dims. */
@@ -983,7 +927,6 @@ a {
 @media (hover: none) {
   .exit kbd,
   .chords kbd,
-  .strum-pad kbd,
   .hover-label {
     display: none;
   }
@@ -1123,6 +1066,11 @@ a {
 /* Upright phone: a full-height view would cut off both sides of the room, and a wider lens is
    not comfortable, so the room keeps its shape and the wall color fills the rest. */
 @media (max-aspect-ratio: 9 / 10) {
+  .chords {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
   .scene {
     top: 6.75rem;
     height: min(91vw, 60svh);

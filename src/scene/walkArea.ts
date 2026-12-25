@@ -10,6 +10,8 @@ const CLEARANCE = 0.3
 const CLOSE = 0.2
 /** Wider in front of the wardrobe: it is tall, so a swinging arm must clear the doors too. */
 const ARMS = 0.36
+/** At the end of the wardrobe, where the way to the bookshelf goes between it and the desk. */
+const END = 0.24
 /** Half the space the two legs take, side to side, shoes included. */
 const LEGS = 0.15
 
@@ -21,18 +23,19 @@ const BOUNDS: Rect = { minX: -1.8, maxX: 1.8, minZ: -1.62, maxZ: 0 }
 
 /** Furniture footprints on the floor. */
 const FURNITURE: Record<string, Rect> = {
-  wardrobe: { minX: -2.0, maxX: -1.45, minZ: -0.86, maxZ: 0.02 },
-  desk: { minX: -0.84, maxX: 0.56, minZ: -1.75, maxZ: -1.05 },
-  chair: { minX: -0.43, maxX: 0.15, minZ: -1.15, maxZ: -0.57 },
+  wardrobe: { minX: -2.0, maxX: -1.45, minZ: -0.54, maxZ: 0.34 },
+  desk: { minX: -1.08, maxX: 0.32, minZ: -1.75, maxZ: -1.05 },
+  chair: { minX: -0.67, maxX: -0.09, minZ: -1.15, maxZ: -0.57 },
   guitar: { minX: 0.62, maxX: 1.04, minZ: -1.68, maxZ: -1.28 },
   bed: { minX: 1.08, maxX: 1.98, minZ: -1.77, maxZ: 0.21 },
-  bookshelf: { minX: -1.75, maxX: -1.15, minZ: -1.8, maxZ: -1.51 },
+  bookshelf: { minX: -2.0, maxX: -1.72, minZ: -1.44, maxZ: -0.86 },
 }
 
 const BLOCKERS: Rect[] = Object.entries(FURNITURE).map(([name, r]) => {
   const room = name === 'desk' || name === 'chair' ? CLOSE : CLEARANCE
   const front = name === 'wardrobe' ? ARMS : room
-  return { minX: r.minX - room, maxX: r.maxX + front, minZ: r.minZ - room, maxZ: r.maxZ + room }
+  const back = name === 'wardrobe' ? END : room
+  return { minX: r.minX - room, maxX: r.maxX + front, minZ: r.minZ - back, maxZ: r.maxZ + room }
 })
 
 const inside = (r: Rect, { x, z }: Point) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ

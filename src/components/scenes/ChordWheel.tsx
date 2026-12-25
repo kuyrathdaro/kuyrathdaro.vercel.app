@@ -9,10 +9,15 @@ type Props = {
   pushed: Stick | null
 }
 
-/** A joystick in a ring of chords. Push it toward a chord to hold that chord; it stays held. */
+/**
+ * A joystick in a ring of chords. Push it toward a chord to play that chord; it stays held. Back
+ * through the middle, or a new press, picks the same chord again, which stops or starts it.
+ */
 export function ChordWheel({ names, picked, onPick, pushed }: Props) {
   const ring = useRef<HTMLDivElement>(null)
   const [dragged, setDragged] = useState<Stick | null>(null)
+  /** The chord this push already played. */
+  const played = useRef<number | null>(null)
 
   const follow = (event: PointerEvent) => {
     const box = ring.current?.getBoundingClientRect()
@@ -24,7 +29,8 @@ export function ChordWheel({ names, picked, onPick, pushed }: Props) {
     y /= far
     setDragged({ x, y })
     const chord = chordAt({ x, y }, names.length)
-    if (chord !== null && chord !== picked) onPick(chord)
+    if (chord !== null && chord !== played.current) onPick(chord)
+    played.current = chord
   }
 
   const stick = dragged ?? pushed ?? { x: 0, y: 0 }
@@ -37,6 +43,7 @@ export function ChordWheel({ names, picked, onPick, pushed }: Props) {
       aria-label="Chords"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
+        played.current = null
         follow(event)
       }}
       onPointerMove={(event) => {

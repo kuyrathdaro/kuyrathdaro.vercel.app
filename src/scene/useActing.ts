@@ -221,9 +221,9 @@ export function useActing(
     if (!playing) return
     const [right, left] = [strumHand.current, fretHand.current]
     const forget = onPlayed({
-      onPlay: (string) => {
+      onStrum: (way) => {
         if (instant) return
-        right.play(string)
+        right.play(way)
         invalidate()
       },
       onChord: (frets) => {

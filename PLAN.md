@@ -19,7 +19,7 @@ The owner's direction: no information cards over the room. Using an object zooms
 | Laptop | the character walks over and sits down, then the camera moves to the screen. The page is laid exactly over the 3D screen, with two tabs: Experiments and About |
 | Sketchbook | zooms in to an open notebook with the build log |
 | Bookshelf | zooms in to a full-screen shelf with every book's cover, and the "Currently" notes pinned at the top. Picking a book shows its author, reason, and link |
-| Guitar | the character walks to the stand, picks the guitar up, and turns round with it, then the camera frames them. The visitor plays it like in a game: a joystick picks the chord, and swiping the strings (or Space) strums. The sound is made in code, with no file, and only after a click, tap, or key |
+| Guitar | the character walks to the stand, picks the guitar up, and turns round with it, then the camera frames them. The visitor plays it like in a game with only a chord wheel: pushing the joystick to a chord starts the strumming, which keeps going until the same chord is picked again or the visitor leaves. The sound is made in code, with no file, and only after a click, tap, or key |
 | Bed | the character sleeps in what they are wearing: eyes closed, under the raised blanket. No text. "Wake up" leaves |
 | Wardrobe | the character walks up to it, then a short fade cuts to the dressing room: the character stands beside the closed wardrobe, the doors swing open in full view (1.1 s), and they look from the doors to the visitor. The menu picks the outfit |
 | Lamp | only switches day and night. No scene |
@@ -80,9 +80,9 @@ Objects and their roles:
 - **Currently:** opened by the three flat "reading now" books on the fifth board of the tall bookshelf.
 - **Bed:** simple shape along the right wall, with the headboard against the back wall under the window. Click for a short "sleep" note or easter egg.
 - **Guitar on stand:** by the window, in the gap between the desk and the bed. A realistic acoustic guitar since 2026-12-25: sunburst top with wood grain, open sound hole, cream edging, pickguard, bridge with pins, 19 frets, six strings, and a headstock with six tuners. It stays still when the character is next to it (the tilt was removed at the owner's request, 2026-12-25). E uses it.
-- **Bookshelf:** a tall floor bookshelf against the back wall, left of the desk, facing the camera (since 2026-12-23, when it traded places with the wardrobe). 1.85 m high, with storage boxes on the two lowest boards, the "Want to read" books on the third and fourth, the "Currently" stack on the fifth, and a small plant on top.
+- **Bookshelf:** a tall floor bookshelf against the left wall, beside the wardrobe, facing into the room (turned there on 2026-12-25, so the desk could move left and leave room to walk up to the guitar). 1.85 m high, with storage boxes on the two lowest boards, the "Want to read" books on the third and fourth, the "Currently" stack on the fifth, and a small plant on top.
 - **Picture frame:** on the back wall above the desk, where the wall shelf was. A placeholder painting made in Blender (sky, sun, two hills in the room colors), no outside art. Decorative for now, not clickable.
-- **Wardrobe:** against the left wall, in front of the bookshelf, its doors opening into the room. E walks the character to it, swings both doors open (about 75 degrees, over 1.1 seconds), and opens the dressing room (see Wardrobe).
+- **Wardrobe:** against the left wall, nearer the camera than the bookshelf, its doors opening into the room. E walks the character to it, swings both doors open (about 75 degrees, over 1.1 seconds), and opens the dressing room (see Wardrobe).
 - **Window:** shows day or night sky, matching the lamp state.
 - **Character:** stands left of the desk, in front of the wardrobe. Waves when clicked, points at the laptop for Experiments, and turns their head toward any other open object. Next, they walk around the room and use objects: play the guitar, sit at the laptop, open the wardrobe wide, and sleep in the bed (see Character actions).
 
@@ -207,7 +207,7 @@ Laptop, built (2026-12-22): E next to the chair or laptop walks the character to
 | Click | The character | Card |
 |---|---|---|
 | Chair or laptop | walks over, sits down on the chair, and types for a few seconds, then holds still with hands on the keys | Experiments |
-| Guitar | walks over, picks the guitar up off the stand, and holds it ready. Plays when the visitor plucks or strums. Exit or Escape puts it back on the stand | none: the six strings to pluck |
+| Guitar | walks over, picks the guitar up off the stand, and holds it ready. Plays when the visitor picks a chord. Exit or Escape puts it back on the stand | none: the chord wheel |
 | Wardrobe | walks over, takes the handles, and opens both doors wide (about 75 degrees). Stands in front of the open wardrobe while the card lists the outfits; picking one changes the clothes. Back closes the doors, and the character returns | Wardrobe |
 | Bed | walks over, lies down under the blanket and sleeps with eyes closed, in the outfit being worn | The bed |
 
@@ -225,11 +225,12 @@ Playing the guitar (built 2026-12-25):
 - While the character turns round, the neck turns inside the left hand, so the hand never lets go or passes through it.
 - The guitar is a 3/4 size one, because the character's arms are short for a full-size one. The size is in two places that must match: `GUITAR_SIZE` in `build_room.py` and `SIZE` in `playGuitar.ts`.
 - The pose was solved against the real meshes, in every outfit, strum, and chord position. If the guitar, the sleeves, or the pose change, check this again.
-- Controls, after the guitar in The Last of Us Part II: the left side holds a chord, the right side plays it.
-  - Chord: drag the joystick, or WASD or the arrow keys (two together for the slanted ones). It makes no sound on its own and stays held.
+- Controls, after the guitar in The Last of Us Part II, with only the wheel (owner's request, 2026-12-25; the strings board, the Strum button, Space, and the keys 1 to 6 were removed):
+  - Chord: push the joystick to it, or WASD or the arrow keys (two together for the slanted ones). The character strums it at once and keeps strumming on their own (owner's request, 2026-12-25), one bar after another: down, down up, up, down up, about 2.5 seconds each. Another chord takes over at once. Pushing to the same chord again stops, and once more starts. The chord stays held.
   - More chords: Q and E, or the arrows above the wheel. Three sets of six, in `src/data/chords.json` (frets from low E to high e, `null` for a string that is not played).
-  - Play: swipe across the strings, tap one, the keys 1 to 6, or Strum and Space.
-- The left hand slides to the frets of the chord and the right hand follows each pluck or strum, then both rest and the render loop stops.
+  - Opening the guitar is silent until the first chord is picked. Leaving, or hiding the tab, stops the sound.
+  - The strumming pattern is `PATTERN` in `src/components/scenes/pluck.ts`.
+- The left hand slides to the frets of the chord and the right hand follows each strum, down or up. When the strumming stops, both rest and the render loop stops. This is the one exception to the 6 second limit on strumming in AGENTS.md.
 - Still mode and reduced motion: cut to the playing pose and back. The hands do not move; only the sound plays.
 - The guitar has a soft shadow of its own on the floor (`guitar_shadow` in `Room.tsx`), which fades as it is lifted.
 
@@ -334,13 +335,12 @@ Tick an item off or delete it when it is done.
 
 Owner to decide:
 - [ ] Guitar pose: does it look natural while playing, in all three outfits? Still: `blender/previews/guitar_play.jpg`.
-- [ ] Strum panel on the right: keep it, or remove it and swipe directly on the character's guitar (Space would still strum)?
+- [ ] Wardrobe handles: rebuild the room with two larger handles, one on each door? The one handle now has no room for fingers behind it. Needed before the hands can take the handles (draft pose in `src/scene/openWardrobe.ts`, not used by the site yet; the fingers still need work).
 - [ ] "Remove the moving guitar animation" was taken to mean the small tilt when standing next to the guitar. The pick-up stayed. Is that right?
-- [ ] Commit the guitar, chord, and blanket work. Nothing since the walking fix is committed.
 
 To try by hand:
-- [ ] Guitar sound: play all 18 chords with speakers on. The notes were only checked by count, not by ear.
-- [ ] Guitar on a real phone: hold a chord with one thumb and swipe with the other. So far only tested in a phone-size browser window.
+- [ ] Guitar sound: play all 18 chords with speakers on. Loudness, notes, and tuning were measured (2026-12-25), but nobody has judged the strumming by ear.
+- [ ] Guitar on a real phone: push the wheel to a few chords. So far only tested in a phone-size browser window.
 - [ ] Press Escape in the middle of picking the guitar up: it goes back on the stand with no jump.
 - [ ] Sleep in all three outfits: no hoodie strings or clothes through the blanket.
 - [ ] Walk close to the bed and the wardrobe: the legs stay out of both.
@@ -352,8 +352,7 @@ To measure:
 Known small problems:
 - [ ] The left hand moves to the right fret, but the fingers move as a group and do not form each chord shape. Doing that needs more finger bones in the character (ask first).
 - [ ] The sketchbook has a smaller area where E works than before, because of the guitar's space on the floor. Check that it is still easy to reach.
-- [ ] In the gap by the bookshelf, a forearm can go up to 3 cm into the end of the wardrobe.
-- [ ] `public/room_fallback.webp` and `room_fallback_night.webp` are from 2026-12-21, so they still show the old guitar and the old places of the bookshelf and wardrobe. Render them again.
+- [ ] On an upright phone the wardrobe is outside the picture since it moved forward (2026-12-25). Before, only a sliver of it showed.
 - [ ] Some older parts of this file are out of date, such as the "next, not built yet" title of Character actions.
 
 Next to build (ask first):

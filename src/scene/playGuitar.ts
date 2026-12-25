@@ -1,6 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { placeOf, reachTo, turnBone, type Arm } from './reachKeys'
-import type { Frets } from '../components/scenes/pluck'
+import type { Frets, Way } from '../components/scenes/pluck'
 import { GUITAR_SPOT } from './views'
 
 /**
@@ -130,7 +130,7 @@ export function leanOf(p: number) {
 }
 
 /** The turn that brings one way of holding a hand (fingers, palm) to another. */
-function handTurn(side: 1 | -1, { fingers, palm }: Pick<Grasp, 'fingers' | 'palm'>) {
+export function handTurn(side: 1 | -1, { fingers, palm }: Pick<Grasp, 'fingers' | 'palm'>) {
   const d = fingers.clone().normalize()
   const n = palm.clone().addScaledVector(d, -palm.dot(d)).normalize()
   const t = side > 0 ? n.clone().cross(d) : d.clone().cross(n)
@@ -143,7 +143,7 @@ const hanging = (side: 1 | -1) =>
   handTurn(side, { fingers: new Vector3(side * 0.016, -0.078, 0.015), palm: new Vector3(-side, 0, 0) })
 
 /** How far the fingers bend, in degrees: at the knuckles, at the middle joint, the index, the thumb. */
-type Curl = { knuckles: number; middle: number; index: number; thumb: number }
+export type Curl = { knuckles: number; middle: number; index: number; thumb: number }
 
 type Hold = {
   /** On the guitar, in real meters. */
@@ -152,30 +152,44 @@ type Hold = {
   curl: Curl
 }
 
-/** Moves one arm so its hand holds the guitar. `amount` blends from the pose it had (0) to that (1). */
-function holdGuitar(arm: Arm, guitar: Object3D, body: Object3D, hold: Hold, elbow: Vector3, amount: number) {
-  if (amount <= 0) return
-  // The guitar's own frame, without the lean the mesh was modeled with.
-  const frame = guitar.getWorldQuaternion(new Quaternion()).multiply(UNLEAN.clone().invert())
-  const wrist = hold.wrist.clone().applyQuaternion(frame).add(placeOf(guitar))
-  const bodyTurn = body.getWorldQuaternion(new Quaternion())
-  reachTo(arm, wrist, elbow.clone().applyQuaternion(bodyTurn), amount)
+/** Where a hand goes, all in world space. */
+type Grip = {
+  wrist: Vector3
+  /** From handTurn, brought into world space. */
+  turn: Quaternion
+  curl: Curl
+  /** Which way the elbow points. */
+  elbow: Vector3
+}
 
-  const goal = frame.clone().multiply(hold.turn).multiply(hanging(arm.side).invert()).multiply(arm.handRest)
+/** Moves one arm so its hand holds something. `amount` blends from the pose it had (0) to that (1). */
+export function gripWith(arm: Arm, { wrist, turn, curl, elbow }: Grip, amount: number) {
+  if (amount <= 0) return
+  reachTo(arm, wrist, elbow, amount)
+
+  const goal = turn.clone().multiply(hanging(arm.side).invert()).multiply(arm.handRest)
   const now = arm.hand.getWorldQuaternion(new Quaternion())
   const next = now.clone().slerp(goal, amount)
   turnBone(arm.hand, next.multiply(now.invert()))
 
   // Curl the fingers toward the palm.
-  const holding = frame.multiply(hold.turn)
-  const fingers = X.clone().applyQuaternion(holding)
-  const palm = Z.clone().applyQuaternion(holding).multiplyScalar(arm.side)
+  const fingers = X.clone().applyQuaternion(turn)
+  const palm = Z.clone().applyQuaternion(turn).multiplyScalar(arm.side)
   const axis = fingers.cross(palm).normalize()
   const bend = (degrees: number) => new Quaternion().setFromAxisAngle(axis, deg(degrees) * amount)
-  turnBone(arm.fingers, bend(hold.curl.knuckles))
-  turnBone(arm.index, bend(hold.curl.index))
-  if (arm.fingerTips) turnBone(arm.fingerTips, bend(hold.curl.middle))
-  if (arm.thumb) turnBone(arm.thumb, bend(hold.curl.thumb))
+  turnBone(arm.fingers, bend(curl.knuckles))
+  turnBone(arm.index, bend(curl.index))
+  if (arm.fingerTips) turnBone(arm.fingerTips, bend(curl.middle))
+  if (arm.thumb) turnBone(arm.thumb, bend(curl.thumb))
+}
+
+/** Moves one arm so its hand holds the guitar. */
+function holdGuitar(arm: Arm, guitar: Object3D, body: Object3D, hold: Hold, elbow: Vector3, amount: number) {
+  // The guitar's own frame, without the lean the mesh was modeled with.
+  const frame = guitar.getWorldQuaternion(new Quaternion()).multiply(UNLEAN.clone().invert())
+  const wrist = hold.wrist.clone().applyQuaternion(frame).add(placeOf(guitar))
+  const elbowAim = elbow.clone().applyQuaternion(body.getWorldQuaternion(new Quaternion()))
+  gripWith(arm, { wrist, turn: frame.multiply(hold.turn), curl: hold.curl, elbow: elbowAim }, amount)
 }
 
 /** A point in the character's frame, as seen from the guitar (without the lean of the mesh). */
@@ -289,21 +303,19 @@ export class FretHand {
   }
 }
 
-/** Half the space the strings take, side to side, at the sound hole. */
-const STRING_SPREAD = 0.024
+/** How far the hand goes past the middle of the strings, each way. */
+const STRUM_REACH = 0.04
 const STRUM_SECONDS = 0.36
-const PLUCK_SECONDS = 0.16
 
-/** The right hand going to a string, or across all six, and back. Never loops. */
+/** The right hand going across the strings, down or up, and back to the middle. */
 export class StrumHand {
   /** Meters across the strings, from the middle. */
   across = 0
   private time = Infinity
-  private string: number | null = null
+  private way: Way = 'down'
 
-  /** One string (0 is low E), or null for all of them. */
-  play(string: number | null) {
-    this.string = string
+  play(way: Way) {
+    this.way = way
     this.time = 0
   }
 
@@ -313,9 +325,9 @@ export class StrumHand {
   }
 
   private get goal() {
-    if (this.string !== null) return this.time < PLUCK_SECONDS ? (this.string / 2.5 - 1) * STRING_SPREAD : 0
-    if (this.time < 0.08) return -0.04
-    return this.time < STRUM_SECONDS ? 0.04 : 0
+    const end = this.way === 'down' ? STRUM_REACH : -STRUM_REACH
+    if (this.time < 0.08) return -end
+    return this.time < STRUM_SECONDS ? end : 0
   }
 
   /** Advances one frame. Returns true while the hand still moves. */

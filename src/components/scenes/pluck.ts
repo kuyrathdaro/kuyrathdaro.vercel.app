@@ -5,15 +5,40 @@ const VOLUME = 0.22
 /** A string played again stops what it was sounding, over this many seconds, so it never clicks. */
 const DAMP_SECONDS = 0.03
 
-export const STRINGS = ['E', 'A', 'D', 'G', 'B', 'e']
+/** Between two strings of one strum. */
+const RAKE_SECONDS = { down: 0.022, up: 0.014 }
+/** Going past a chord on the way to another one makes no sound: the stick must stay this long. */
+const LEAD_MS = 60
+/** Half a beat, at a calm 96 beats per minute. */
+const STEP_MS = 312
+/** One bar: down, down up, up, down up. It goes round until the visitor stops it. */
+const PATTERN: { step: number; way: Way; volume: number }[] = [
+  { step: 0, way: 'down', volume: 1 },
+  { step: 2, way: 'down', volume: 0.8 },
+  { step: 3, way: 'up', volume: 0.55 },
+  { step: 5, way: 'up', volume: 0.6 },
+  { step: 6, way: 'down', volume: 0.85 },
+  { step: 7, way: 'up', volume: 0.55 },
+]
+const BAR_MS = 8 * STEP_MS
+/** An up strum only catches the high strings. */
+const UP_STRINGS = 4
+
+/** Down goes from the low strings to the high ones. */
+export type Way = 'down' | 'up'
 
 /** The fret held on each string, low to high. 0 is open, null is not played. */
 export type Frets = readonly (number | null)[]
 
 let context: AudioContext | null = null
+/** Every string goes through this, so six loud ones together do not crackle. */
+let output: AudioNode | null = null
 const sounds = new Map<number, AudioBuffer>()
 const ringing: ({ source: AudioBufferSourceNode; volume: GainNode } | undefined)[] = []
 let held: Frets = [0, 0, 0, 0, 0, 0]
+/** The strums of this bar still to come, and the start of the next one. */
+let coming: ReturnType<typeof setTimeout>[] = []
+let strumming = false
 
 /** A plucked string: a burst of noise that goes round and round a short delay, losing brightness. */
 function makeString(audio: AudioContext, frequency: number) {
@@ -32,8 +57,7 @@ function makeString(audio: AudioContext, frequency: number) {
 
 /** What the 3D character's hands follow. */
 type Listener = {
-  /** One string (0 is low E), or null for a strum. */
-  onPlay: (string: number | null) => void
+  onStrum: (way: Way) => void
   onChord: (frets: Frets) => void
 }
 const listeners = new Set<Listener>()
@@ -47,17 +71,24 @@ export function onPlayed(listener: Listener) {
   }
 }
 
-/** Holds a chord. It makes no sound until a string is played. */
+/** Holds a chord, with no sound. */
 export function holdChord(frets: Frets) {
   held = frets
   for (const listener of listeners) listener.onChord(frets)
 }
 
-function sound(string: number, delay: number) {
+function damp(string: number, start: number, seconds: number) {
+  const before = ringing[string]
+  if (!before) return
+  before.volume.gain.setTargetAtTime(0, start, seconds / 3)
+  before.source.stop(start + seconds * 2)
+  ringing[string] = undefined
+}
+
+function sound(string: number, delay: number, loudness: number) {
   const fret = held[string]
   if (fret === null) return
-  context ??= new AudioContext()
-  void context.resume()
+  if (!context || !output) return
   const frequency = TUNING[string] * 2 ** (fret / 12)
   let buffer = sounds.get(frequency)
   if (!buffer) {
@@ -65,28 +96,71 @@ function sound(string: number, delay: number) {
     sounds.set(frequency, buffer)
   }
   const start = context.currentTime + delay
-  const before = ringing[string]
-  if (before) {
-    before.volume.gain.setTargetAtTime(0, start, DAMP_SECONDS / 3)
-    before.source.stop(start + DAMP_SECONDS * 2)
-  }
+  damp(string, start, DAMP_SECONDS)
   const source = context.createBufferSource()
   const volume = context.createGain()
-  volume.gain.value = VOLUME
+  volume.gain.value = VOLUME * loudness
   source.buffer = buffer
-  source.connect(volume).connect(context.destination)
+  // The delay is a whole number of samples, so the string comes out slightly flat. This tunes it.
+  source.playbackRate.value = (frequency * (Math.round(context.sampleRate / frequency) + 0.5)) / context.sampleRate
+  source.connect(volume).connect(output)
   source.start(start)
   ringing[string] = { source, volume }
 }
 
-/** Plays one string. Only ever called from a click, tap, or key, so sound never starts alone. */
-export function pluck(string: number) {
-  sound(string, 0)
-  for (const listener of listeners) listener.onPlay(string)
+function strum(way: Way, volume: number) {
+  const played = held.flatMap((fret, string) => (fret === null ? [] : [string]))
+  const strings = way === 'down' ? played : played.reverse().slice(0, UP_STRINGS)
+  strings.forEach((string, i) => sound(string, i * RAKE_SECONDS[way], volume))
+  for (const listener of listeners) listener.onStrum(way)
 }
 
-/** All the strings of the chord, low to high. */
-export function strum() {
-  STRINGS.forEach((_, string) => sound(string, string * 0.035))
-  for (const listener of listeners) listener.onPlay(null)
+const cancel = () => {
+  for (const timer of coming) clearTimeout(timer)
+  coming = []
+  strumming = false
+}
+
+/** Sets off one bar, and the next one after it. `start` is on the performance clock, so the beat never drifts. */
+function playBar(start: number) {
+  const wait = (at: number) => Math.max(0, start + at - performance.now())
+  coming = PATTERN.map(({ step, way, volume }) => setTimeout(() => strum(way, volume), wait(step * STEP_MS)))
+  coming.push(setTimeout(() => playBar(start + BAR_MS), wait(BAR_MS - STEP_MS / 2)))
+}
+
+export const isStrumming = () => strumming
+
+/**
+ * Goes to a chord and keeps strumming it, in place of the chord before, until `rest` or `quiet`.
+ * Only ever called from a click, tap, or key, so sound never starts alone.
+ */
+export function playChord(frets: Frets) {
+  cancel()
+  if (!context) {
+    context = new AudioContext()
+    output = context.createDynamicsCompressor()
+    output.connect(context.destination)
+  }
+  void context.resume()
+  holdChord(frets)
+  // A string the new chord leaves out must not keep ringing from the old one.
+  const now = context.currentTime + LEAD_MS / 1000
+  frets.forEach((fret, string) => {
+    if (fret === null) damp(string, now, DAMP_SECONDS)
+  })
+  strumming = true
+  playBar(performance.now() + LEAD_MS)
+}
+
+/** Stops the strumming. Going past the chord on the way to another one does not cut the sound. */
+export function rest() {
+  cancel()
+  coming = [setTimeout(quiet, LEAD_MS)]
+}
+
+/** No more strums, and the strings go quiet at once. */
+export function quiet() {
+  cancel()
+  if (!context) return
+  for (let string = 0; string < TUNING.length; string += 1) damp(string, context.currentTime, 0.25)
 }

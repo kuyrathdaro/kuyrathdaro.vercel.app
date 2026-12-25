@@ -6,7 +6,12 @@ import { MathUtils } from 'three'
 type Vec3 = readonly [number, number, number]
 
 /** Desk, shelf, and everything on them share this center line. */
-const DESK_X = -0.14
+const DESK_X = -0.38
+
+/** Middle of the wardrobe, along the left wall (WARDROBE_AT in build_room.py). */
+const WARDROBE_Z = -0.1
+/** Middle of the bookshelf, along the same wall (SHELF_AT in build_room.py). */
+const SHELF_Z = -1.15
 
 /** All views share one pitch, so a camera move is a pure slide with no tilt or roll. */
 export const CAMERA_PITCH = MathUtils.degToRad(-14)
@@ -36,6 +41,9 @@ export type RoomObject = {
   brightness: number
 }
 
+/** Straight at the bookshelf. */
+const SHELF_VIEW: View = { position: [-0.95, 1.4, SHELF_Z - 0.07], yaw: Math.PI / 2 }
+
 /** Things in the room the character can use (walk up and press E, or tap Use). */
 export const OBJECTS = {
   // The lid leans back as much as the camera looks down, so the screen fills the view as a
@@ -56,24 +64,24 @@ export const OBJECTS = {
     brightness: 1.25,
   },
   sketchbook: {
-    position: [0.28, 0.77, -1.3],
+    position: [DESK_X + 0.42, 0.77, -1.3],
     size: [0.24, 0.08, 0.28],
-    view: { position: [0.28, 0.9, -0.88] },
+    view: { position: [DESK_X + 0.42, 0.9, -0.88] },
     mesh: 'sketchbook',
     brightness: 1.25,
   },
-  // Tall shelf against the back wall, left of the desk, facing the camera.
+  // Tall shelf against the left wall, behind the wardrobe, facing into the room.
   bookshelf: {
-    position: [-1.45, 0.95, -1.655],
-    size: [0.58, 1.9, 0.28],
-    view: { position: [-1.38, 1.4, -0.75] },
+    position: [-1.858, 0.95, SHELF_Z],
+    size: [0.28, 1.9, 0.58],
+    view: SHELF_VIEW,
     mesh: 'bookshelf',
     brightness: 1.15,
   },
   currently: {
-    position: [-1.62, 1.57, -1.648],
-    size: [0.18, 0.12, 0.24],
-    view: { position: [-1.38, 1.4, -0.75] },
+    position: [-1.848, 1.57, SHELF_Z + 0.17],
+    size: [0.24, 0.12, 0.18],
+    view: SHELF_VIEW,
     mesh: 'currently_stack',
     brightness: 1.3,
   },
@@ -98,9 +106,9 @@ export const OBJECTS = {
   // Against the left wall. Frames the wardrobe with the character beside it, like a game
   // dressing room, so the doors are in full view when they open.
   wardrobe: {
-    position: [-1.735, 1.0, -0.42],
+    position: [-1.735, 1.0, WARDROBE_Z],
     size: [0.5, 2.0, 0.84],
-    view: { position: [0.62, 1.45, -0.12], yaw: Math.PI / 2 },
+    view: { position: [0.62, 1.45, WARDROBE_Z + 0.3], yaw: Math.PI / 2 },
     mesh: 'wardrobe',
     brightness: 1.1,
   },
@@ -131,7 +139,7 @@ export const LYING = { x: 1.53, y: 0.54, z: 0.06 }
 export const BLANKET_EDGE = -1.085
 
 export const CHARACTER = {
-  position: [-0.91, 0, -0.8] as Vec3,
+  position: [-0.97, 0, -0.5] as Vec3,
   /** Turned a little toward the middle of the room, in radians. */
   facing: 0.3,
   /** Center and size of the space the character fills, so clicks do not pass through. */
@@ -141,7 +149,7 @@ export const CHARACTER = {
 /** Where the character walks to use the wardrobe, in front of it. The scene change starts here. */
 export const WARDROBE_SPOT = {
   x: -0.88,
-  z: -0.42,
+  z: WARDROBE_Z,
   /** Facing the wardrobe doors. */
   facing: -Math.PI / 2,
   /** Back in the room afterwards: facing away from it. */
@@ -149,7 +157,7 @@ export const WARDROBE_SPOT = {
 }
 
 /** In the dressing room: beside the wardrobe, clear of the open door, turned to the camera. */
-export const DRESSING_SPOT = { x: -0.85, z: 0.3, facing: 1.84 }
+export const DRESSING_SPOT = { x: -0.85, z: WARDROBE_Z + 0.72, facing: 1.84 }
 
 /**
  * Sitting on the gaming chair at the laptop (CHAIR in build_room.py: seat top 0.46 m, square to
@@ -165,7 +173,7 @@ export const SEAT = {
 }
 
 /** Beside the chair, on the open side: where sitting down starts and getting up ends. */
-export const CHAIR_SPOT = { x: -0.66, z: -0.84, facing: -Math.PI / 2 }
+export const CHAIR_SPOT = { x: DESK_X - 0.52, z: -0.84, facing: -Math.PI / 2 }
 
 /** In front of the guitar stand, between the chair and the bed: where the guitar is played, too. */
 export const GUITAR_SPOT = {
@@ -184,11 +192,12 @@ export const KEYBOARD = { x: DESK_X, y: 0.805, z: -1.225, handGap: 0.08 }
 export type SpotId = 'wardrobe' | 'laptop' | 'guitar'
 
 /**
- * The tall bookshelf on the back wall: its front (books face the camera), and the two boards the
- * books stand on, each with its top surface, where the row starts (the left end), and how many fit.
+ * The tall bookshelf on the left wall: its front (books face into the room), and the two boards the
+ * books stand on, each with its top surface, where the row starts (the left end, nearest the
+ * camera), and how many fit.
  */
 export const SHELF = {
-  frontZ: -1.515,
-  lower: { y: 0.804, startX: -1.708, capacity: 12 },
-  upper: { y: 1.164, startX: -1.708, capacity: 12 },
+  frontX: -1.718,
+  lower: { y: 0.804, startZ: SHELF_Z + 0.258, capacity: 12 },
+  upper: { y: 1.164, startZ: SHELF_Z + 0.258, capacity: 12 },
 } as const

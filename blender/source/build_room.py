@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 # Positions from the layout SVG.
 ROOM_X, ROOM_Y, ROOM_Z = 2.0, 1.8, 2.6
 WINDOW = (0.75, 1.95, 0.95, 2.05)  # x0, x1, z0, z1
-DESK_X = -0.14  # moves the desk and everything that goes with it
+DESK_X = -0.38  # moves the desk and everything that goes with it
 DESK = Vector((DESK_X, 1.40, 0.0))
 DESK_W, DESK_D, DESK_H = 1.4, 0.7, 0.74
 LAPTOP = Vector((DESK_X, 1.40, DESK_H))
@@ -42,14 +42,14 @@ FRAME_W, FRAME_H = 0.66, 0.48
 GUITAR = Vector((0.83, 1.48, 0.0))
 CHAIR = Vector((DESK_X, 0.86, 0.0))  # centered on the laptop and square to the desk
 WARDROBE = Vector((-1.52, 1.52, 0.0))  # floor center
-# The shelf and the wardrobe are modeled at the spots above, then traded places (2026-12-23): the
-# shelf now stands against the back wall facing the camera, and the wardrobe against the left wall.
-SHELF_AT, SHELF_ROT = Vector((-1.45, 1.655, 0.0)), -90
-WARDROBE_AT, WARDROBE_ROT = Vector((-1.735, 0.42, 0.0)), 90
+# The shelf and the wardrobe are modeled at the spots above, then moved. Both stand side by side
+# against the left wall, facing into the room (2026-12-25), so the desk can leave the guitar more room.
+SHELF_AT, SHELF_ROT = Vector((-1.858, 1.15, 0.0)), 0
+WARDROBE_AT, WARDROBE_ROT = Vector((-1.735, 0.10, 0.0)), 90
 WARDROBE_W, WARDROBE_D, WARDROBE_H = 0.84, 0.50, 1.95
 SKETCHBOOK = Vector((DESK_X + 0.42, 1.30, DESK_H))
 CURRENTLY = Vector((SHELF.x + 0.01, 0.05, 1.50 + 0.024))  # lying flat on the 5th board, front end
-CHARACTER = Vector((-0.91, 0.80, 0.0))  # exported separately, see character.blend
+CHARACTER = Vector((-0.97, 0.50, 0.0))  # exported separately, see character.blend
 CAMERA_FOV = 60
 
 # Lights whose name starts with this are used only for the night pass.
@@ -1286,11 +1286,11 @@ def add_preview_rig(scene):
     camera("cam_front", (0, -1.55, 1.5), pitch=-14)
     camera("cam_laptop", (DESK_X, 0.40, 1.4), pitch=-14)
     bpy.data.objects["sleep_cover"].hide_render = True
-    camera("cam_wardrobe", (-0.2, -0.6, 1.5), target=(-1.35, 1.3, 0.95))
+    camera("cam_wardrobe", (-0.2, -0.6, 1.5), target=(-1.5, 0.10, 0.95))
     camera("cam_three_quarter", (1.45, -0.75, 1.55), target=(-0.15, 1.35, 0.75))
 
     camera("cam_bed_corner", (-0.6, -0.9, 1.5), target=(1.15, 1.15, 0.55))
-    camera("cam_bookshelf", (-0.35, -0.9, 1.5), target=(-1.8, 0.25, 1.0))
+    camera("cam_bookshelf", (-0.35, -0.9, 1.5), target=(-1.8, 1.15, 1.0))
 
     # Stand-in books. The site draws its own from src/data/books.json.
     tones = ["red", "cream", "navy", "mustard", "navy_light", "wood_dark", "wall", "red", "navy", "cream"]
