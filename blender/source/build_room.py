@@ -39,7 +39,7 @@ SHELF_BOARDS = (0.06, 0.42, 0.78, 1.14, 1.50)  # board bottoms; books stand on t
 # Picture frame on the back wall above the desk, where the wall shelf used to be.
 FRAME = Vector((DESK_X, ROOM_Y - 0.012, 1.56))  # center
 FRAME_W, FRAME_H = 0.66, 0.48
-GUITAR = Vector((0.83, 1.48, 0.0))
+GUITAR = Vector((0.62, 0.60, 0.0))  # out on the floor, so the character can take it from behind
 CHAIR = Vector((DESK_X, 0.86, 0.0))  # centered on the laptop and square to the desk
 WARDROBE = Vector((-1.52, 1.52, 0.0))  # floor center
 # The shelf and the wardrobe are modeled at the spots above, then moved. Both stand side by side
@@ -595,17 +595,20 @@ def make_wardrobe(col, suffix, lod):
         doors[name] = door.finish(hinge)
         parts.append(doors[name])
 
-    # One pull on the right door, parented so it follows the swing.
-    grip = WARDROBE + Vector((0.032, front - 0.016, 1.02))
-    handle = Builder("wardrobe_handle" + suffix, col)
+    # A pull on each door, parented so it follows the swing. There is room behind the bar for the
+    # character's fingers, and between the two bars for both hands. Keep in step with BAR in
+    # src/scene/openWardrobe.ts: 0.058 out from the hinge, 0.325 along the door.
     sides = 6 if lod else 10
-    handle.tube(grip + Vector((0, 0, -0.07)), grip + Vector((0, 0, 0.07)), 0.009, 0.009, paint("mustard"), sides)
-    for dz in (-0.05, 0.05):
-        handle.tube(grip + Vector((0, 0.018, dz)), grip + Vector((0, 0, dz)), 0.006, 0.006, paint("mustard"), sides)
-    pull = handle.finish(grip)
-    pull.parent = doors["right"]
-    pull.location = grip - doors["right"].location
-    parts.append(pull)
+    for side, name in ((-1, "left"), (1, "right")):
+        grip = WARDROBE + Vector((side * (w / 2 - t - 0.325), front + 0.011 - 0.058, 1.02))
+        handle = Builder(f"wardrobe_handle_{name}" + suffix, col)
+        handle.tube(grip + Vector((0, 0, -0.075)), grip + Vector((0, 0, 0.075)), 0.009, 0.009, paint("mustard"), sides)
+        for dz in (-0.055, 0.055):
+            handle.tube(grip + Vector((0, 0.045, dz)), grip + Vector((0, 0, dz)), 0.006, 0.006, paint("mustard"), sides)
+        pull = handle.finish(grip)
+        pull.parent = doors[name]
+        pull.location = grip - doors[name].location
+        parts.append(pull)
     return parts
 
 

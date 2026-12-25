@@ -7,7 +7,7 @@ import { CameraRig } from './CameraRig'
 import { Character } from './Character'
 import { headingToward } from './interact'
 import { NightFade } from './NightFade'
-import { DOOR_SECONDS, Room } from './Room'
+import { Room } from './Room'
 import { useOnScreen } from './useOnScreen'
 import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, GUITAR_SPOT, isCut, OBJECTS, OVERVIEW, UNSEEN, WARDROBE_SPOT, type ObjectId, type SpotId, type ViewName } from './views'
 import { Walker, type Direction } from './walker'
@@ -34,6 +34,8 @@ type Props = {
   onScene: (id: ObjectId | null) => void
 }
 
+/** In the dressing room, a look at the open wardrobe before the character turns to the visitor. */
+const GLANCE_MS = 500
 /** Half of the fade that hides a cut. Matches .curtain in index.css. */
 const CURTAIN_MS = 400
 
@@ -111,8 +113,8 @@ export default function Scene({
     [walker, instant, onUse],
   )
 
-  // The wardrobe, like a game: the character walks up to it, then the scene changes to the
-  // dressing room (see below).
+  // The wardrobe, like a game: the character walks up to it and opens both doors by hand, then the
+  // scene changes to the dressing room (see below).
   const [spot, setSpot] = useState<SpotId | null>(null)
   useEffect(() => {
     if (active !== 'wardrobe') return
@@ -142,12 +144,12 @@ export default function Scene({
   }, [active, instant, walker])
 
   // Every object has its own scene. The camera goes there once the character is in place: at the
-  // laptop when they sit, at the guitar when they hold it, at the wardrobe when they stand in front
-  // of it, else at once.
+  // laptop when they sit, at the guitar when they hold it, at the wardrobe when they have
+  // opened it, else at once.
   const [settled, setSettled] = useState<SpotId | null>(null)
   const [shown, setShown] = useState<ViewName>('overview')
   const [at, setAt] = useState<ViewName | null>('overview')
-  const ready = active === 'laptop' || active === 'guitar' ? settled === active : active === 'wardrobe' ? spot === 'wardrobe' || shown === 'wardrobe' : true
+  const ready = active === 'laptop' || active === 'guitar' || active === 'wardrobe' ? settled === active : true
   const goal: ViewName = active && ready && 'view' in OBJECTS[active] ? active : 'overview'
   // A move that would turn the camera is a cut behind a short fade to dark.
   const curtain = goal !== shown && isCut(shown, goal) && !instant
@@ -158,8 +160,8 @@ export default function Scene({
   }, [goal, shown, curtain])
   const asleep = shown === 'bed'
 
-  // The dressing room: behind the curtain the character steps beside the closed wardrobe. Once
-  // the view is clear the doors open, the character glancing at them, then looking ahead.
+  // The dressing room: behind the curtain the character steps beside the open wardrobe. Once the
+  // view is clear they turn from it to the visitor. Leaving closes the doors.
   useEffect(() => {
     if (shown !== 'wardrobe') return
     walker.place(DRESSING_SPOT, DRESSING_SPOT.facing)
@@ -170,22 +172,20 @@ export default function Scene({
     }
   }, [shown, walker])
   const dressing = active === 'wardrobe' && shown === 'wardrobe'
-  const [doorsOpen, setDoorsOpen] = useState(false)
+  const doorsOpen = active === 'wardrobe' && settled === 'wardrobe'
+  const opening = active === 'wardrobe' && spot === 'wardrobe'
   const [posing, setPosing] = useState(false)
   useEffect(() => {
     if (!dressing) return
-    const open = setTimeout(() => setDoorsOpen(true), instant ? 0 : CURTAIN_MS)
-    const pose = setTimeout(() => setPosing(true), instant ? 0 : CURTAIN_MS + DOOR_SECONDS * 1000)
+    const pose = setTimeout(() => setPosing(true), instant ? 0 : CURTAIN_MS + GLANCE_MS)
     return () => {
-      clearTimeout(open)
       clearTimeout(pose)
-      setDoorsOpen(false)
       setPosing(false)
     }
   }, [dressing, instant])
   const inScene = active !== null && shown === active && at === active ? active : null
   useEffect(() => onScene(inScene), [inScene, onScene])
-  const canWalk = !inScene && !curtain && !asleep && active !== 'wardrobe'
+  const canWalk = !inScene && !curtain && !asleep && shown !== 'wardrobe'
 
   // The key handler reads these, so it stays put (and keeps held keys) while they change.
   const latest = useRef({ use, reach, onWalk, instant })
@@ -296,7 +296,7 @@ export default function Scene({
         />
         <NightFade night={night} instant={instant} />
         <Suspense fallback={null}>
-          <Room url={models.room} hovered={active === 'guitar' ? null : reach} wardrobeOpen={doorsOpen} asleep={asleep} instant={instant} />
+          <Room url={models.room} hovered={active === 'guitar' || active === 'wardrobe' ? null : reach} wardrobeOpen={doorsOpen} asleep={asleep} instant={instant} />
           <Character
             url={models.character}
             active={posing ? null : active}
@@ -308,6 +308,8 @@ export default function Scene({
             onSpot={setSpot}
             seated={seated}
             playing={playing}
+            opening={opening}
+            opened={doorsOpen}
             onSettled={setSettled}
             asleep={asleep}
             unseen={UNSEEN.includes(shown)}

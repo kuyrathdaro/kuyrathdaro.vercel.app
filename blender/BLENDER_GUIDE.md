@@ -50,8 +50,8 @@ Phone LOD versions are named with a `_lod1` suffix. These numbers are starting p
 - Desk is the focal point, facing the camera, slightly left of center to leave room for the guitar.
 - Gaming chair centered in front of the laptop, square to the desk. Its back stops at about 1 m, so the laptop screen stays in view.
 - Bed along the right wall, low and simple, with the headboard against the back wall under the window.
-- Wardrobe against the left wall (X -2.0 to -1.49, Y -0.32 to 0.52), doors facing into the room.
-- Guitar on a stand by the window, in the gap between the desk and the bed. The desk must not hide it from the camera. Leave standing room in front of it.
+- Wardrobe against the left wall (X -2.0 to -1.49, Y -0.32 to 0.52), doors facing into the room, with a handle on each door. The handles stand out far enough for the character's fingers; keep them in step with `BAR` in `src/scene/openWardrobe.ts`.
+- Guitar on a stand out on the floor between the chair and the bed (0.62, 0.60). The character takes it from behind, facing the camera, so leave standing room behind it, on its left.
 - Keep a clear walking path, about 0.5 m wide, from the character to the guitar, chair, wardrobe, and bed. The character passes in front of the chair and stays behind y = 0.
 - Tall bookshelf against the left wall, beside the wardrobe (Y 0.86 to 1.44, 1.85 m high), facing into the room, with books as instanced boxes on the third and fourth boards. `build_room.py` still models both at their old spots and `place()` moves them, so change `SHELF_AT` and `WARDROBE_AT`.
 - `sleep_cover` is the blanket raised over a lying body. The site hides it until the character sleeps.
@@ -237,7 +237,7 @@ Optimize after export if needed. Run `npx @gltf-transform/cli` (check its help f
 - [ ] Objects the character moves leave no baked shadow behind
 
 ## Notes for Claude Code
-- Build the room with blender/source/build_room.py. Positions and colors are at the top of the file. Use `samples=0` for a quick blockout and `samples=40` for the final bake.
+- Build the room with blender/source/build_room.py. Positions and colors are at the top of the file. Use `samples=0` for a quick blockout and `samples=128` for the final bake (about 5 minutes; at 40 the inside of the wardrobe doors can come out blotchy).
 - After moving anything, update room_blockout_reference.svg and src/scene/views.ts to match.
 - Save the .blend file after each stage so work can be reverted.
 - Do not overwrite a file in public/models/ without asking first.

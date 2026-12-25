@@ -12,6 +12,8 @@ const CLOSE = 0.2
 const ARMS = 0.36
 /** At the end of the wardrobe, where the way to the bookshelf goes between it and the desk. */
 const END = 0.24
+/** Beside the guitar, where the character stands to take it: only the feet are near the low stand. */
+const BESIDE = 0.15
 /** Half the space the two legs take, side to side, shoes included. */
 const LEGS = 0.15
 
@@ -26,7 +28,7 @@ const FURNITURE: Record<string, Rect> = {
   wardrobe: { minX: -2.0, maxX: -1.45, minZ: -0.54, maxZ: 0.34 },
   desk: { minX: -1.08, maxX: 0.32, minZ: -1.75, maxZ: -1.05 },
   chair: { minX: -0.67, maxX: -0.09, minZ: -1.15, maxZ: -0.57 },
-  guitar: { minX: 0.62, maxX: 1.04, minZ: -1.68, maxZ: -1.28 },
+  guitar: { minX: 0.45, maxX: 0.79, minZ: -0.87, maxZ: -0.51 },
   bed: { minX: 1.08, maxX: 1.98, minZ: -1.77, maxZ: 0.21 },
   bookshelf: { minX: -2.0, maxX: -1.72, minZ: -1.44, maxZ: -0.86 },
 }
@@ -35,7 +37,8 @@ const BLOCKERS: Rect[] = Object.entries(FURNITURE).map(([name, r]) => {
   const room = name === 'desk' || name === 'chair' ? CLOSE : CLEARANCE
   const front = name === 'wardrobe' ? ARMS : room
   const back = name === 'wardrobe' ? END : room
-  return { minX: r.minX - room, maxX: r.maxX + front, minZ: r.minZ - back, maxZ: r.maxZ + room }
+  const left = name === 'guitar' ? BESIDE : room
+  return { minX: r.minX - left, maxX: r.maxX + front, minZ: r.minZ - back, maxZ: r.maxZ + room }
 })
 
 const inside = (r: Rect, { x, z }: Point) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ

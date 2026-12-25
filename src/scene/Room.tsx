@@ -7,6 +7,7 @@ import { disposeModel, DRACO_PATH } from './models'
 import { applyNight, roomNight } from './night'
 import { useHighlight } from './useHighlight'
 import { useSwing } from './useSwing'
+import { GUITAR_STAND } from './views'
 
 type Props = {
   url: string
@@ -18,10 +19,10 @@ type Props = {
   instant: boolean
 }
 
-/** Wide open. The character stands beside the door (see DRESSING_SPOT). */
+/** Wide open, as far as the character pulls them (openWardrobe.ts). This holds them open, and closes them. */
 const DOOR_SWING = 75
 /** A slow swing: AGENTS.md asks for at least 0.8 seconds. */
-export const DOOR_SECONDS = 1.1
+const DOOR_SECONDS = 1.1
 
 export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {
   const { scene } = useGLTF(url, DRACO_PATH)
@@ -62,7 +63,7 @@ export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {
         geometry={shadow}
         material={shadowMaterial}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0.83, 0.003, -1.47]}
+        position={[GUITAR_STAND.x, 0.003, GUITAR_STAND.z + 0.01]}
         scale={[1, 0.6, 1]}
       />
     </>

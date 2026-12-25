@@ -1,7 +1,7 @@
-import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { placeOf, reachTo, turnBone, type Arm } from './reachKeys'
 import type { Frets, Way } from '../components/scenes/pluck'
-import { GUITAR_SPOT } from './views'
+import { GUITAR_STAND } from './views'
 
 /**
  * Picking the guitar up and playing it. Everything is a plain function of one number: 0 is the
@@ -14,8 +14,8 @@ import { GUITAR_SPOT } from './views'
  * E is at -x), y runs along the neck, and z is the front.
  */
 
-export const PICK_SECONDS = 3.2
-export const PUT_BACK_SECONDS = 2.8
+export const PICK_SECONDS = 2.6
+export const PUT_BACK_SECONDS = 2.4
 
 const deg = MathUtils.degToRad
 const X = new Vector3(1, 0, 0)
@@ -27,27 +27,20 @@ const SIZE = 0.85
 /** The point the guitar is placed by: the middle of its body. */
 const GRIP = new Vector3(0, 0.2, 0).multiplyScalar(SIZE)
 /** On the stand (GUITAR in build_room.py). */
-const REST = new Vector3(0.83, 0.095, -1.48)
-/** Where the character steps in to, to reach the neck. */
-const NEAR = { x: 0.83, z: -1.11 }
+const REST = new Vector3(GUITAR_STAND.x, 0.095, GUITAR_STAND.z)
 
-/** Carried upright in front, clear of the bed and the desk, while the character turns round. */
-const CARRY = new Vector3(0.02, 0.76, 0.37)
+/** Lifted off the stand, still upright, on its way to the character. */
+const CARRY = new Vector3(0.16, 0.7, 0.3)
 const PLAY = new Vector3(-0.02, 0.793, 0.151)
 /** The neck to the character's left and 36 degrees up. */
 const PLAY_TURN = new Quaternion().setFromAxisAngle(Z, deg(-54))
 
-const LEAN_IN = deg(17)
+const LEAN_IN = deg(22)
 const LEAN_PLAY = deg(5)
 export const PLAY_LOOK = { turn: deg(14), nod: deg(12) }
 
 /** A hand on the guitar: where the knuckles are, where the fingers point, and what the palm faces. */
 type Grasp = { knuckles: Vector3; fingers: Vector3; palm: Vector3 }
-const GRAB: Grasp = {
-  knuckles: new Vector3(-0.044, 0.7, 0.0),
-  fingers: new Vector3(0, 0, -1),
-  palm: new Vector3(1, 0, 0),
-}
 const FRETS: Grasp = {
   knuckles: new Vector3(0.073, 0.744, 0.036),
   fingers: new Vector3(0.191, 0.379, 1.2),
@@ -66,37 +59,18 @@ const ease = MathUtils.smootherstep
 /** What happens when, each eased from 0 to 1. */
 function stages(p: number) {
   return {
-    stepIn: ease(p, 0, 0.22),
-    grab: ease(p, 0.04, 0.24),
-    lift: ease(p, 0.24, 0.46),
-    turn: MathUtils.smoothstep(p, 0.4, 0.82),
-    stepOut: ease(p, 0.44, 0.84),
-    tilt: ease(p, 0.62, 0.94),
-    raise: ease(p, 0.46, 0.74),
-    strum: ease(p, 0.78, 1),
+    grab: ease(p, 0, 0.26),
+    lift: ease(p, 0.26, 0.6),
+    tilt: ease(p, 0.48, 0.9),
+    raise: ease(p, 0.36, 0.68),
+    strum: ease(p, 0.74, 1),
   }
 }
 
-/** The character's place on the floor, their heading, and how far the legs are through a step. */
-export function pickUpBody(p: number, from: { x: number; z: number; heading: number }) {
-  const { stepIn, stepOut, turn } = stages(p)
-  const near = stepIn * (1 - stepOut)
-  const inward = MathUtils.clamp(p / 0.22, 0, 1)
-  const outward = MathUtils.clamp((p - 0.44) / 0.4, 0, 1)
-  const step = outward > 0 ? outward : inward
-  return {
-    x: MathUtils.lerp(from.x, NEAR.x, near),
-    z: MathUtils.lerp(from.z, NEAR.z, near),
-    // Round by the bed side, where there is room for the guitar.
-    heading: MathUtils.lerp(from.heading, from.heading + turnAway(from.heading), turn),
-    phase: step,
-    stride: Math.sin(step * Math.PI) * 0.4,
-  }
+/** The character stands behind the guitar, facing the visitor, and stays there: no step and no turn. */
+export function pickUpBody(from: { x: number; z: number; heading: number }) {
+  return { x: from.x, z: from.z, heading: from.heading, phase: 0, stride: 0 }
 }
-
-/** From facing the stand to facing the room (GUITAR_SPOT.facingRoom), always through the bed side. */
-const turnAway = (heading: number) =>
-  -MathUtils.euclideanModulo(heading - GUITAR_SPOT.facingRoom, Math.PI * 2)
 
 /** Puts the guitar where it belongs at this moment. Needs the character's body placed first. */
 export function placeGuitar(guitar: Object3D, body: Object3D, p: number) {
@@ -107,9 +81,7 @@ export function placeGuitar(guitar: Object3D, body: Object3D, p: number) {
   const grip = onStand
     .lerp(CARRY.clone().applyMatrix4(body.matrixWorld), lift)
     .lerp(PLAY.clone().applyMatrix4(body.matrixWorld), tilt)
-  // The front of the guitar faces the room the whole time: the character turns round behind it.
-  const facing = new Quaternion().setFromEuler(new Euler(0, GUITAR_SPOT.facingRoom, 0))
-  const turned = lean.slerp(new Quaternion(), lift).slerp(facing.multiply(PLAY_TURN), tilt)
+  const turned = lean.slerp(new Quaternion(), lift).slerp(PLAY_TURN, tilt)
   guitar.position.copy(grip).sub(GRIP.clone().applyQuaternion(turned))
   guitar.quaternion.copy(turned).multiply(UNLEAN)
   guitar.updateWorldMatrix(true, false)
@@ -202,7 +174,6 @@ function onGuitar(point: Vector3, guitar: Object3D, body: Object3D) {
 const wristOf = ({ knuckles, fingers }: Grasp, length: number) =>
   knuckles.clone().multiplyScalar(SIZE).addScaledVector(fingers.clone().normalize(), -length)
 
-const GRAB_CURL: Curl = { knuckles: 50, middle: 65, index: 50, thumb: 25 }
 const FRETS_CURL: Curl = { knuckles: 0, middle: 63, index: 47, thumb: 37 }
 const STRINGS_CURL: Curl = { knuckles: 21.6, middle: 1, index: 21.6, thumb: 15 }
 /** Both elbows hang low and close to the body, the way a player holds them. */
@@ -214,32 +185,22 @@ const RIGHT_ELBOW = new Vector3(-1.2, -0.6, 1)
  */
 const RAISED = new Vector3(-0.3, 1.03, 0.3)
 
-/** The middle of the neck, seen along it. */
-const NECK = new Vector3(0, 0, 0.04).multiplyScalar(SIZE)
-const Y = new Vector3(0, 1, 0)
-const HALF_TURN = new Quaternion().setFromAxisAngle(Y, Math.PI)
-/** FRETS as it would be from the front of the guitar, where the left hand first takes the neck. */
-const FRETS_WRIST = wristOf(FRETS, FRET_WRIST).sub(NECK).applyQuaternion(HALF_TURN)
-const FRETS_TURN = HALF_TURN.clone().multiply(handTurn(1, FRETS))
-
-/** Both arms: the left takes the neck and slides to the frets, the right comes over the strings. */
+/** Both arms: the left takes the neck and keeps it, the right comes over the strings. */
 export function holdWithArms(arms: Arm[], guitar: Object3D, body: Object3D, p: number, right: StrumHand, left: FretHand) {
-  const { grab, turn: round, tilt, raise, strum } = stages(p)
+  const { grab, tilt, raise, strum } = stages(p)
   for (const arm of arms) {
     if (arm.side > 0) {
-      // The guitar keeps facing the room while the character turns round behind it, so the neck
-      // turns inside the hand: the hand goes round the neck and never through it.
-      const about = new Quaternion().setFromAxisAngle(Y, -Math.PI * round)
-      const wrist = wristOf(GRAB, FRET_WRIST).sub(NECK).lerp(FRETS_WRIST, tilt).applyQuaternion(about).add(NECK)
+      // From behind the guitar the hand takes the neck the way it plays, so it never changes its grip.
+      const wrist = wristOf(FRETS, FRET_WRIST)
       wrist.x += left.across * SIZE * tilt
       wrist.y += left.along * SIZE * tilt
-      const turn = about.multiply(handTurn(1, GRAB).slerp(FRETS_TURN, tilt))
+      const turn = handTurn(1, FRETS)
       const open = 1 - left.loose * 0.35
       const curl: Curl = {
-        knuckles: MathUtils.lerp(GRAB_CURL.knuckles, FRETS_CURL.knuckles, tilt) * open,
-        middle: MathUtils.lerp(GRAB_CURL.middle, FRETS_CURL.middle, tilt) * open,
-        index: MathUtils.lerp(GRAB_CURL.index, FRETS_CURL.index, tilt) * open,
-        thumb: MathUtils.lerp(GRAB_CURL.thumb, FRETS_CURL.thumb, tilt),
+        knuckles: FRETS_CURL.knuckles * open,
+        middle: FRETS_CURL.middle * open,
+        index: FRETS_CURL.index * open,
+        thumb: FRETS_CURL.thumb,
       }
       holdGuitar(arm, guitar, body, { wrist, turn, curl }, LEFT_ELBOW, grab)
     } else {

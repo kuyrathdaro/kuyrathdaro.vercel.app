@@ -41,6 +41,12 @@ export type RoomObject = {
   brightness: number
 }
 
+/** The guitar on its stand, out on the floor between the chair and the bed (GUITAR in build_room.py). */
+export const GUITAR_STAND = { x: 0.62, z: -0.6 }
+
+/** Behind the guitar, beside it, and facing the visitor: where it is taken and played. */
+export const GUITAR_SPOT = { x: GUITAR_STAND.x - 0.34, z: GUITAR_STAND.z - 0.24, facing: 0 }
+
 /** Straight at the bookshelf. */
 const SHELF_VIEW: View = { position: [-0.95, 1.4, SHELF_Z - 0.07], yaw: Math.PI / 2 }
 
@@ -86,12 +92,10 @@ export const OBJECTS = {
     brightness: 1.3,
   },
   guitar: {
-    position: [0.83, 0.6, -1.5],
-    size: [0.38, 1.16, 0.24],
-    // The floor in front of the stand. The bed is right beside it, so without this the bed always wins.
-    floor: { x: 0.8, z: -1.12, width: 0.24, depth: 0.56 },
+    position: [GUITAR_STAND.x, 0.6, GUITAR_STAND.z],
+    size: [0.36, 0.95, 0.38],
     // Frames the character playing it.
-    view: { position: [0.76, 1.48, 0.77] },
+    view: { position: [GUITAR_SPOT.x + 0.1, 1.48, GUITAR_SPOT.z + 1.6] },
     mesh: 'guitar_body',
     brightness: 1.12,
   },
@@ -174,16 +178,6 @@ export const SEAT = {
 
 /** Beside the chair, on the open side: where sitting down starts and getting up ends. */
 export const CHAIR_SPOT = { x: DESK_X - 0.52, z: -0.84, facing: -Math.PI / 2 }
-
-/** In front of the guitar stand, between the chair and the bed: where the guitar is played, too. */
-export const GUITAR_SPOT = {
-  x: 0.66,
-  z: -0.83,
-  /** Facing the stand. */
-  facing: Math.PI,
-  /** Playing: facing the visitor. */
-  facingRoom: 0,
-}
 
 /** Where the wrists rest at the laptop, each `handGap` to the side of the middle. */
 export const KEYBOARD = { x: DESK_X, y: 0.805, z: -1.225, handGap: 0.08 }

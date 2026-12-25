@@ -17,7 +17,7 @@
     <circle id="character" cx="163" cy="200" r="24" fill="#7b9e87"/>
     <g id="phase_2" fill="#2c3547" fill-opacity="0.15" stroke="#2b2a33">
       <rect id="bed" x="368" y="73" width="90" height="198"/>
-      <circle id="guitar" cx="343" cy="102" r="17"/>
+      <circle id="guitar" cx="322" cy="190" r="17"/>
       <rect id="chair" x="201" y="144" width="41" height="40"/>
       <rect id="bookshelf" x="60" y="106" width="28" height="58"/>
     </g>
@@ -25,7 +25,7 @@
     <path d="M260 405 L106 173 M260 405 L414 173" stroke="#e0564f" stroke-dasharray="3 4" fill="none"/>
     <text x="212" y="140">desk</text><text x="184" y="90" font-size="11">lamp</text><text x="207" y="168" font-size="11">chair</text>
     <text x="132" y="240">character</text><text x="64" y="244" font-size="11">wardrobe</text><text x="376" y="62" font-size="11">window</text>
-    <text x="402" y="180">bed</text><text x="327" y="134" font-size="11">guitar</text>
+    <text x="402" y="180">bed</text><text x="306" y="222" font-size="11">guitar</text>
     <text x="64" y="100" font-size="11">tall bookshelf</text><text x="182" y="62" font-size="11">picture frame, above desk</text><text x="280" y="420">camera, z 1.5, fov 60</text>
     <text x="226" y="452">4.0 m wide</text><text x="466" y="255">3.6 m deep</text>
   </g>
@@ -57,7 +57,7 @@
     <text x="560" y="532">Character: (-0.97, 0.50, 0), faces the camera</text>
     <text x="560" y="552">Camera: (0, -1.55, 1.5), no roll, fixed 14 deg down pitch, fov 60</text>
     <text x="560" y="572">Bed: center (1.53, 0.78), 0.90 x 1.98, headboard under the window</text>
-    <text x="560" y="592">Guitar stand: (0.83, 1.48). Picture frame: (-0.38, 1.79, 1.56), 0.66 x 0.48</text>
+    <text x="560" y="592">Guitar stand: (0.62, 0.60). Picture frame: (-0.38, 1.79, 1.56), 0.66 x 0.48</text>
     <text x="60" y="592">Wardrobe: center (-1.735, 0.10), 0.50 x 0.84 x 1.95 high, doors face +X</text>
     <text x="60" y="612">Sketchbook: (0.04, 1.30, 0.74). Chair: (-0.38, 0.86)</text>
     <text x="60" y="632">Tall bookshelf: left wall, X -2.00..-1.72, Y 0.86..1.44, faces +X, 1.85 high, 5 boards. Reading now stack on the 5th board</text>

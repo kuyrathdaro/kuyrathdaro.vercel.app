@@ -29,6 +29,7 @@ import {
   restGuitar,
   StrumHand,
 } from './playGuitar'
+import { CLOSE_SECONDS, doorAngleOf, leanAxis, OPEN_SECONDS, openBody, OPENED, openLean, pullDoors } from './openWardrobe'
 import { findArm, reachKeys, turnBone, type Arm } from './reachKeys'
 import { characterMaterials, setOpacity } from './useOutfitFade'
 import { BLANKET_EDGE, CHAIR_SPOT, LYING, OBJECTS, SEAT, type ObjectId, type SpotId } from './views'
@@ -53,6 +54,10 @@ type Acting = {
   seated: boolean
   /** Takes the guitar and plays it. When this ends, it goes back on the stand. */
   playing: boolean
+  /** Opens the wardrobe by hand. When this ends before the doors are open, they close again. */
+  opening: boolean
+  /** The doors stand open, and Room holds them there. */
+  opened: boolean
   onSettled: (at: SpotId | null) => void
   asleep: boolean
   unseen: boolean
@@ -166,17 +171,18 @@ const axisAngle = (angle: number) => new Quaternion().setFromAxisAngle(RIGHT, an
 export function useActing(
   root: Object3D,
   clips: AnimationClip[],
-  { active, waves, instant, walker, body, onReach, onSpot, seated, playing, onSettled, asleep, unseen }: Acting,
+  { active, waves, instant, walker, body, onReach, onSpot, seated, playing, opening, opened, onSettled, asleep, unseen }: Acting,
 ) {
   const invalidate = useThree((state) => state.invalidate)
   const scene = useThree((state) => state.scene)
   const chair = useRef<Object3D | null>(null)
   const guitar = useRef<Object3D | null>(null)
   const guitarShadow = useRef<Object3D | null>(null)
+  const doors = useRef<{ left?: Object3D; right?: Object3D }>({})
   const strumHand = useRef(new StrumHand())
   const fretHand = useRef(new FretHand())
   const rig = useRef<Rig | null>(null)
-  const now = useRef({ sit: 0, play: 0, settled: null as SpotId | null, seen: 1, typed: 0, waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null, spot: null as SpotId | null })
+  const now = useRef({ sit: 0, play: 0, open: 0, settled: null as SpotId | null, seen: 1, typed: 0, waving: false, waveTime: 0, turn: 0, nod: 0, reach: null as ObjectId | null, spot: null as SpotId | null })
 
   useEffect(() => {
     const pointClip = clips.find(({ name }) => name === 'point')
@@ -213,7 +219,7 @@ export function useActing(
     }
   }, [root, clips, invalidate])
 
-  useEffect(() => invalidate(), [active, instant, seated, playing, asleep, unseen, invalidate])
+  useEffect(() => invalidate(), [active, instant, seated, playing, opening, opened, asleep, unseen, invalidate])
 
   // The hands follow what the visitor plays. In still mode the left hand is at its chord at once,
   // and the right hand rests: only the sound plays.
@@ -276,7 +282,7 @@ export function useActing(
       current.play = Number(playing)
     }
     // The same goes for the guitar: it is back on its stand before a walk starts.
-    const walking = current.sit > 0 || current.play > 0 ? walker.moving : walker.update(step)
+    const walking = current.sit > 0 || current.play > 0 || current.open > 0 ? walker.moving : walker.update(step)
     if (playing) current.play = Math.min(1, current.play + step / PICK_SECONDS)
     else current.play = Math.max(0, current.play - step / PUT_BACK_SECONDS)
     if (seated) current.sit = Math.min(1, current.sit + step / SIT_SECONDS)
@@ -285,8 +291,25 @@ export function useActing(
       current.sit = Number(seated)
       current.play = Number(playing)
     }
-    const { sit, play } = current
-    const picking = play > 0 ? pickUpBody(play, walker) : null
+    // Once the doors are open the character stands as before, so this can start over unseen.
+    const { open: doorsBefore } = current
+    if (opened) current.open = 0
+    else if (instant) current.open = Number(opening)
+    else if (opening) current.open = Math.min(1, current.open + step / OPEN_SECONDS)
+    else current.open = Math.max(0, current.open - step / CLOSE_SECONDS)
+    const { sit, play, open } = current
+    const picking = play > 0 ? pickUpBody(walker) : null
+    const pulling = open > 0 ? openBody(open, walker) : null
+    // Doors still swinging shut are left alone until the hands pull them.
+    if (!opened && (doorAngleOf(open) > 0 || doorAngleOf(doorsBefore) > 0)) {
+      doors.current.left ??= scene.getObjectByName('wardrobe_door_left') ?? scene.getObjectByName('wardrobe_door_left_lod1')
+      doors.current.right ??= scene.getObjectByName('wardrobe_door_right') ?? scene.getObjectByName('wardrobe_door_right_lod1')
+      const { left, right } = doors.current
+      if (left) left.rotation.y = -doorAngleOf(open)
+      if (right) right.rotation.y = doorAngleOf(open)
+    }
+    /** Taking the guitar and opening the wardrobe both move the body with short steps. */
+    const stepping = picking ?? pulling
     // Both hands advance, so no short cut with || between the two calls.
     const handsMoving = [strumHand.current.update(step), fretHand.current.update(step)].includes(true)
     const lower = MathUtils.smootherstep(sit, 0.2, 0.6)
@@ -301,9 +324,9 @@ export function useActing(
         MathUtils.lerp(walker.z, SEAT.z, lower),
       )
       body.current.rotation.set(0, lerpHeading(walker.heading, onSeat, lower), 0)
-      if (picking) {
-        body.current.position.set(picking.x, 0, picking.z)
-        body.current.rotation.set(0, picking.heading, 0)
+      if (stepping) {
+        body.current.position.set(stepping.x, 0, stepping.z)
+        body.current.rotation.set(0, stepping.heading, 0)
       }
       if (asleep) {
         body.current.position.set(LYING.x, LYING.y, LYING.z)
@@ -325,7 +348,7 @@ export function useActing(
       guitarShadow.current.material.opacity = left
     }
 
-    const settledIn = sit >= 0.93 ? 'laptop' : play >= 0.94 ? 'guitar' : null
+    const settledIn = sit >= 0.93 ? 'laptop' : play >= 0.94 ? 'guitar' : opened || (opening && open >= OPENED) ? 'wardrobe' : null
     if (settledIn !== current.settled) {
       current.settled = settledIn
       onSettled(settledIn)
@@ -339,14 +362,14 @@ export function useActing(
     }
 
     // On the chair, E is for getting up, not for what else is near. The same goes for the guitar.
-    const reach = sit > 0 ? 'laptop' : play > 0 ? 'guitar' : objectInReach(walker)
+    const reach = sit > 0 ? 'laptop' : play > 0 ? 'guitar' : open > 0 ? 'wardrobe' : objectInReach(walker)
     if (reach !== current.reach) {
       current.reach = reach
       onReach(reach)
     }
     let spot = walker.standing ? spotAt(walker.x, walker.z) : null
-    // Turn the back to the chair before sitting down, and face the guitar before taking it.
-    if ((spot === 'laptop' || (spot === 'guitar' && play === 0)) && walker.moving) spot = null
+    // Turn the back to the chair before sitting down, and face the guitar or the wardrobe first.
+    if (spot && !(spot === 'guitar' && play > 0) && walker.moving) spot = null
     if (spot !== current.spot) {
       current.spot = spot
       onSpot(spot)
@@ -390,6 +413,7 @@ export function useActing(
       current.seen === seen &&
       current.sit === Number(seated) &&
       current.play === Number(playing) &&
+      current.open === Number(opening && !opened) &&
       !handsMoving &&
       (!seated || instant || current.typed >= TYPE_SECONDS) &&
       !(current.waving && !instant) &&
@@ -415,10 +439,10 @@ export function useActing(
     // Walk cycle: legs swing opposite each other, each knee folds back while its leg
     // passes forward under the body (so the foot clears the floor and never kicks up), arms swing
     // against the legs. It fades in and out with the walking speed. Not in still mode.
-    // Taking the guitar uses it too, for the step in and the step round.
-    const amount = instant ? 0 : picking ? picking.stride : Math.min(1, walker.speed) * walker.stride
+    // Taking the guitar and opening the wardrobe use it too, for the short steps.
+    const amount = instant ? 0 : stepping ? stepping.stride : Math.min(1, walker.speed) * walker.stride
     if (amount > 0) {
-      const angle = (picking ? picking.phase : walker.phase) * Math.PI * 2
+      const angle = (stepping ? stepping.phase : walker.phase) * Math.PI * 2
       const swing = Math.sin(angle) * amount
       const bend = (side: number) => Math.max(0, -side * Math.cos(angle)) * KNEE_BEND * amount
       const offsets: Record<string, number> = {
@@ -458,6 +482,12 @@ export function useActing(
       const sideways = RIGHT.clone().applyQuaternion(body.current.getWorldQuaternion(new Quaternion()))
       if (spine) turnBone(spine.bone, new Quaternion().setFromAxisAngle(sideways, leanOf(play)))
       holdWithArms(arms, guitar.current, body.current, play, strumHand.current, fretHand.current)
+    }
+
+    if (pulling && body.current) {
+      const spine = limbs.find(({ bone }) => bone.name === 'spine')
+      if (spine) turnBone(spine.bone, new Quaternion().setFromAxisAngle(leanAxis(body.current), openLean(open)))
+      pullDoors(arms, body.current, open)
     }
 
     if (head.parent) {
