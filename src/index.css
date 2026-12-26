@@ -329,26 +329,6 @@ nav {
   list-style: none;
 }
 
-.entries img,
-.image-placeholder {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  margin-bottom: 0.75rem;
-  border-radius: 0.5rem;
-}
-
-.entries img {
-  display: block;
-  object-fit: cover;
-}
-
-.image-placeholder {
-  display: grid;
-  place-items: center;
-  color: var(--ink-soft);
-  border: 1.5px dashed var(--ink-soft);
-}
-
 h3 {
   font-size: 1.1875rem;
   line-height: 1.3;
@@ -366,20 +346,6 @@ h3 {
 .note a {
   display: inline-block;
   margin-top: 0.75rem;
-}
-
-.currently {
-  display: grid;
-  gap: 1.25rem;
-  margin: 1.5rem 0 0;
-}
-
-dt {
-  font-weight: bold;
-}
-
-dd {
-  margin: 0;
 }
 
 .books {
@@ -418,68 +384,46 @@ a {
   pointer-events: none;
 }
 
-/* Game-style dressing room over the room view. Fixed colors: it reads the same by day and night. */
+/* Game-style dressing room over the room view, like an outfit screen in a game: a column of
+   pictures at the side, so the character and the open wardrobe stay in view. Fixed colors: it
+   reads the same by day and night. */
 .hud {
   --hud-ink: #1d2433;
   --hud-light: #f5f1e6;
+  --hud-gold: #f0b43c;
 
   position: absolute;
+  top: 50%;
   right: 1rem;
-  bottom: 1rem;
   display: grid;
   gap: 0.6rem;
-  width: min(26rem, calc(100% - 2rem));
-  padding: 0.9rem 1rem 0.7rem;
+  width: 15rem;
+  max-height: calc(100% - 2rem);
+  padding: 0.9rem 0.9rem 0.8rem;
+  overflow-y: auto;
   color: var(--hud-light);
   background: rgb(29 36 51 / 0.86);
-  border-radius: 0.75rem;
+  border-radius: 0.9rem;
+  transform: translateY(-50%);
 }
 
 .hud:focus {
   outline: none;
 }
 
+.hud button:focus-visible {
+  outline-color: var(--hud-light);
+}
+
 .hud-title,
 .hud-keys {
   margin: 0;
   font-size: 0.8125rem;
+}
+
+.hud-title {
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.75;
-}
-
-.hud-keys {
-  text-align: center;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-
-.hud-pick {
-  display: grid;
-  grid-template-columns: 2.75rem 1fr 2.75rem;
-  align-items: center;
-  gap: 0.5rem;
-  text-align: center;
-}
-
-.hud-pick strong {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.375rem;
-}
-
-.hud .wearing {
-  margin-left: 0;
-  color: var(--hud-ink);
-  background: var(--hud-light);
-}
-
-.hud-note {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.875rem;
   opacity: 0.8;
 }
 
@@ -492,24 +436,112 @@ a {
   border-radius: 0.5rem;
 }
 
-.hud-pick button {
-  padding: 0;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
 .hud button:hover {
   background: rgb(255 255 255 / 0.12);
 }
 
-.hud .hud-wear {
+.hud-outfits {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud .hud-outfit {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.25rem;
+  text-align: left;
+  background: rgb(255 255 255 / 0.07);
+  border: 2px solid transparent;
+  border-radius: 0.7rem;
+}
+
+.hud .hud-outfit:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+
+.hud .hud-outfit[aria-pressed='true'] {
+  background: rgb(240 180 60 / 0.16);
+  border-color: var(--hud-gold);
+}
+
+/* Mid green, so the black suit and the white tee both stand out. */
+.hud-picture {
+  position: relative;
+  display: block;
+  padding: 0.3rem;
+  background: #7f9f8d;
+  border-radius: 0.5rem;
+}
+
+.hud-outfit[aria-pressed='true'] .hud-picture {
+  background: #a5c2ae;
+}
+
+.hud-picture img {
+  display: block;
+  width: 100%;
+  height: 5.75rem;
+  object-fit: contain;
+}
+
+.hud kbd {
+  display: inline-block;
+  min-width: 1.35rem;
+  padding: 0 0.3rem;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 0.3rem;
+}
+
+.hud-picture kbd {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  background: rgb(29 36 51 / 0.8);
+}
+
+.hud-name {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hud .wearing {
+  margin-left: 0;
   color: var(--hud-ink);
   background: var(--hud-light);
-  border-color: var(--hud-light);
+}
+
+/* Room for the longest note, so the buttons stay put while browsing. */
+.hud-note {
+  min-height: 3.9em;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+
+.hud .hud-wear {
+  color: var(--hud-ink);
+  font-weight: 700;
+  background: var(--hud-gold);
+  border-color: var(--hud-gold);
 }
 
 .hud .hud-wear:hover {
-  background: #dde7de;
+  background: #f7c661;
 }
 
 .hud-actions {
@@ -518,24 +550,67 @@ a {
   gap: 0.5rem;
 }
 
-.hud-dots {
-  display: flex;
-  justify-content: center;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.hud-keys {
+  font-size: 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0.85;
 }
 
-.hud-dots li {
-  width: 0.5rem;
-  height: 0.5rem;
-  border: 1.5px solid var(--hud-light);
-  border-radius: 50%;
+/* Upright phone: under the room, with the pictures side by side. */
+@media (max-aspect-ratio: 9 / 10) {
+  .hud {
+    top: auto;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: 30rem;
+    margin-inline: auto;
+    transform: none;
+  }
+
+  .hud-outfits {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .hud .hud-outfit {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+    height: 100%;
+    align-content: start;
+  }
+
+  .hud-name {
+    justify-items: center;
+    padding-bottom: 0.2rem;
+    font-size: 1rem;
+  }
+
+  .hud-note {
+    min-height: 2.6em;
+  }
 }
 
-.hud-dots li[data-on='true'] {
-  background: var(--hud-light);
+/* A phone on its side: the same column, with less in it. */
+@media (max-height: 640px) and (min-aspect-ratio: 9 / 10) {
+  .hud-picture img {
+    height: 3.1rem;
+  }
+
+  .hud .hud-outfit {
+    grid-template-columns: 3.25rem 1fr;
+  }
+
+  .hud :is(.hud-title, .hud-note, .hud-keys) {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .hud :is(kbd, .hud-keys) {
+    display: none;
+  }
 }
 
 /* In an object's own scene, the name, the settings, and the list wait outside. */
@@ -543,22 +618,24 @@ a {
   display: none;
 }
 
-/* Hides a cut to a scene that would turn the camera. */
-.curtain {
+/* A picture of the scene before a cut, which fades away over the new one. */
+.dissolve {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: #10141f;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.5s ease-in-out;
 }
 
-.curtain[data-closed='true'] {
+.dissolve[data-held='true'] {
   opacity: 1;
+  transition: none;
 }
 
-.layout[data-instant='true'] .curtain {
+.layout[data-instant='true'] .dissolve {
   transition: none;
 }
 
@@ -617,51 +694,659 @@ a {
   opacity: 0.65;
 }
 
-/* Laid exactly over the screen of the 3D laptop: see the laptop view in src/scene/views.ts. */
+/* Laid exactly over the screen of the 3D laptop: see the laptop view in src/scene/views.ts. The dark
+   edge is the rim around the glass. */
 .laptop-screen {
   position: absolute;
   top: 50%;
   left: 50%;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   width: 117.8cqh;
   max-width: calc(100cqw - 1rem);
   height: 76.2cqh;
   overflow: hidden;
-  color: #f5f1e6;
-  background: #16202f;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #1d2433;
+  background: #0b0c0e;
+  border: 0.55rem solid #0b0c0e;
+  border-radius: 0.9rem;
   transform: translate(-50%, -50%);
+  container: laptop / size;
 }
 
-.laptop-tabs {
+.laptop-screen :is(button, a):focus-visible {
+  outline-color: #1f6fd0;
+}
+
+.menu-bar {
+  position: relative;
+  z-index: 3;
   display: flex;
-  gap: 0.25rem;
-  padding: 0.5rem 0.75rem 0;
-  background: #0e1520;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+  padding: 0 0.75rem 0 0.25rem;
+  font-size: 0.875rem;
+  background: #e9f0f2;
+  border-radius: 0.4rem 0.4rem 0 0;
 }
 
-.laptop-tabs button {
-  min-height: 2.75rem;
-  padding: 0.3rem 1.1rem;
+.clock {
+  display: flex;
+  gap: 0.75rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* The menu that drops down from the lamp in the corner. */
+.start > button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2rem;
+  padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 0.5rem 0.5rem 0 0;
+  border-radius: 0.35rem;
 }
 
-.laptop-tabs button[aria-selected='true'] {
-  background: #16202f;
+.start > button svg {
+  width: 1.45rem;
+  height: 1.45rem;
 }
 
-.laptop-page {
-  --ink-soft: #b9bdc6;
-  --accent: #f0a08f;
+.start > button:hover,
+.start > button[aria-expanded='true'] {
+  background: rgb(29 36 51 / 0.14);
+}
 
-  padding: 0.25rem 1.5rem 1.5rem;
+.start-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0.35rem;
+  width: 14.5rem;
+  max-height: calc(100cqh - 3rem);
+  padding: 0.4rem;
+  overflow-y: auto;
+  background: #f4f6f6;
+  border: 1px solid #b9c2c6;
+  border-radius: 0.6rem;
+  box-shadow: 0 0.6rem 1.8rem rgb(14 21 32 / 0.35);
+}
+
+.start-menu ul {
+  margin: 0 0 0.35rem;
+  padding: 0 0 0.35rem;
+  list-style: none;
+  border-bottom: 1px solid #cdd4d7;
+}
+
+.start-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.6rem;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 0.35rem;
+  transition: none;
+}
+
+.start-menu button svg {
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.start-menu button:hover {
+  color: #fff;
+  background: #1f6fd0;
+}
+
+/* The desktop: wallpaper, the browser's icon, the dock, and the open window. */
+.desktop {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0 0 0.4rem 0.4rem;
+}
+
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wallpaper-sky { fill: #a9d4ea; }
+.wallpaper-sun { fill: #f6c451; }
+.wallpaper-far { fill: #9cc3a0; }
+.wallpaper-near { fill: #6f9f7d; }
+.wallpaper-stars { fill: transparent; }
+
+:root[data-time='night'] .wallpaper-sky { fill: #17213a; }
+:root[data-time='night'] .wallpaper-sun { fill: #e9e4cf; }
+:root[data-time='night'] .wallpaper-far { fill: #26394a; }
+:root[data-time='night'] .wallpaper-near { fill: #1a2a36; }
+:root[data-time='night'] .wallpaper-stars { fill: #f5f1e6; }
+
+/* An app's picture on its rounded tile. */
+.app-icon {
+  display: grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  padding: 0;
+  background: #fffdf6;
+  border: 0;
+  border-radius: 0.8rem;
+  box-shadow: 0 1px 3px rgb(14 21 32 / 0.35);
+}
+
+.app-icon svg {
+  width: 74%;
+  height: 74%;
+}
+
+.app-icon[data-app='notes'] {
+  background: #f4cf6b;
+}
+
+.app-icon[data-app='calculator'] {
+  background: #d6dbe0;
+}
+
+.app-icon[data-app='cats'] {
+  background: #b9d6c4;
+}
+
+.desktop-icon {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: 5.5rem;
+  padding: 0.5rem 0.25rem;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+.desktop-icon:hover {
+  background: rgb(29 36 51 / 0.2);
+}
+
+/* A dark label behind the name, so it reads on the bright sky. */
+.desktop-name {
+  padding: 0 0.45rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  background: rgb(29 36 51 / 0.72);
+  border-radius: 0.3rem;
+}
+
+.dock {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 50%;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem 0.7rem;
+  background: rgb(240 245 246 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 1.1rem;
+  transform: translateX(-50%);
+}
+
+.dock button {
+  position: relative;
+}
+
+.dock button:hover {
+  filter: brightness(1.08);
+}
+
+.dock button[data-open='true']::after {
+  position: absolute;
+  bottom: -0.45rem;
+  left: calc(50% - 0.15rem);
+  width: 0.3rem;
+  height: 0.3rem;
+  content: '';
+  background: #1d2433;
+  border-radius: 50%;
+}
+
+.window {
+  position: absolute;
+  inset: 0.75rem 1.5rem 5.25rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  background: #fbfaf6;
+  border: 1px solid rgb(14 21 32 / 0.35);
+  border-radius: 0.7rem;
+  box-shadow: 0 0.9rem 2.2rem rgb(14 21 32 / 0.4);
+}
+
+.window[hidden] {
+  display: none;
+}
+
+.window:focus {
+  outline: none;
+}
+
+.window[data-full='true'] {
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.window-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  background: #e6e7e8;
+  border-bottom: 1px solid #cbcdd0;
+}
+
+.window-bar h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.window-lights {
+  display: flex;
+  padding-left: 0.35rem;
+}
+
+.window-lights button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.window-lights svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.window-lights circle {
+  stroke: rgb(0 0 0 / 0.18);
+}
+
+.window-lights path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 1.7;
+}
+
+.window-lights [data-light='close'] circle { fill: #f0625a; }
+.window-lights [data-light='away'] circle { fill: #f2b93b; }
+.window-lights [data-light='full'] circle { fill: #4fbf5b; }
+
+.window-lights:is(:hover, :focus-within) path {
+  stroke: rgb(0 0 0 / 0.65);
+}
+
+.window-lights button:focus-visible {
+  outline-offset: -4px;
+}
+
+.window-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
   overflow-y: auto;
 }
 
-.laptop-page .entries {
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+/* Notes: plain paper to type on. */
+.notepad {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.notepad textarea {
+  padding: 1rem 1.25rem;
+  font: inherit;
+  color: inherit;
+  resize: none;
+  background: transparent;
+  border: 0;
+}
+
+.notepad textarea:focus-visible {
+  outline: none;
+}
+
+.notepad p {
+  margin: 0;
+  padding: 0.4rem 1.25rem;
+  font-size: 0.8125rem;
+  color: #4b5364;
+  border-top: 1px solid rgb(29 36 51 / 0.15);
+}
+
+.window[data-app='calculator'] {
+  background: #2c2d31;
+}
+
+/* The keys shrink to fit the window. */
+.window[data-app='calculator'] .window-page {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.window[data-app='calculator']:not([data-full='true']) {
+  left: calc(50% - 9rem);
+  width: 18rem;
+}
+
+.calculator {
+  display: grid;
+  grid-template: minmax(3.5rem, 1.2fr) repeat(5, minmax(2.25rem, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.6rem;
+}
+
+.calculator output {
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: end;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: #fff;
+  text-align: right;
+}
+
+.calculator output span {
+  min-height: 1.3em;
+  font-size: 0.875rem;
+  color: #c6c8cc;
+}
+
+.calculator button {
+  min-height: 0;
+  padding: 0;
+  font-size: 1.15rem;
+  color: #fff;
+  background: #5b5d63;
+  border: 0;
+  border-radius: 999px;
+}
+
+.calculator button:is([data-key='C'], [data-key='←']) {
+  color: #1d2433;
+  background: #b4b6ba;
+}
+
+.calculator button:is([data-key='÷'], [data-key='×'], [data-key='−'], [data-key='+'], [data-key='=']) {
+  color: #1d2433;
+  background: #f2a33a;
+}
+
+.calculator button:is([data-key='C'], [data-key='0']) {
+  grid-column: span 2;
+}
+
+.calculator button:hover {
+  filter: brightness(1.12);
+}
+
+.calculator button:focus-visible {
+  outline-color: #fff;
+}
+
+/* A real website in the browser window: the address on top, and the site in the rest. */
+.website {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.website-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-right: 0.9rem;
+  font-size: 0.875rem;
+  background: #f1f2f3;
+  border-bottom: 1px solid #d3d5d8;
+}
+
+.website-bar button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.4rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.website-bar button:hover {
+  background: rgb(29 36 51 / 0.12);
+}
+
+.website-bar button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+}
+
+.website-bar span {
+  flex: 1;
+  min-width: 0;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 0.2rem 0.8rem;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #dfe1e4;
+  border-radius: 0.45rem;
+}
+
+.website-bar a {
+  padding-block: 0.4rem;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.website-loading {
+  grid-area: 2 / 1;
+  place-self: center;
+  z-index: 1;
+  margin: 0;
+  color: #c9ccd4;
+  pointer-events: none;
+}
+
+.website iframe {
+  grid-area: 2 / 1;
+  width: 100%;
+  height: 100%;
+  background: #121212;
+  border: 0;
+}
+
+/* Sleepy Cats: a board of tiles as big as the window allows. In a wide window the rest is beside it. */
+.window[data-app='cats'] .window-page {
+  padding: 0.6rem 1rem 1rem;
+  container-type: size;
+}
+
+.cats {
+  --tile: max(1.9rem, min(2.9rem, (100cqw - 1rem) / 9, (100cqh - 7.5rem) / 9));
+
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+}
+
+.cats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.cats-bar p {
+  flex: 1 1 11rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.cats-bar button {
+  min-height: 2.5rem;
+  padding: 0.2rem 0.8rem;
+  font-size: 0.9rem;
+  color: #f5f1e6;
+  background: #2b3447;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.cats-bar button[aria-pressed='true'] {
+  color: #1d2433;
+  background: #f0b23c;
+}
+
+.cats-board {
+  display: grid;
+  grid-template-columns: repeat(9, var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: 2px;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.cats-board button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1d2433;
+  background: #86ad98;
+  border: 0;
+  border-bottom: 3px solid #5f8a74;
+  border-radius: 0.3rem;
+  transition: none;
+}
+
+.cats-board button:hover {
+  background: #98bda9;
+}
+
+.cats-board button[data-open='true'] {
+  background: #fffdf6;
+  border-bottom: 0;
+  box-shadow: inset 0 0 0 1px #d8d2c0;
+}
+
+.cats-board button[data-woken='true'] {
+  background: #f3b9a8;
+}
+
+.cats-board button:focus-visible {
+  outline: 3px solid #1d2433;
+  outline-offset: -3px;
+}
+
+.cats-board [data-count='1'] { color: #1f5fa8; }
+.cats-board [data-count='2'] { color: #2f6b3c; }
+.cats-board [data-count='3'] { color: #a3242b; }
+.cats-board [data-count='4'] { color: #4a2f86; }
+
+.cats-board svg {
+  width: 82%;
+  height: 82%;
+}
+
+.cats-mark {
+  width: 45%;
+  aspect-ratio: 1;
+  background: #a3242b;
+  border: 2px solid #fffdf6;
+  border-radius: 50%;
+}
+
+.cats-help {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: #4b5364;
+}
+
+@container (min-width: 30rem) {
+  .cats {
+    --tile: max(1.5rem, min(2.9rem, (100cqw - 15rem) / 9, (100cqh - 18px) / 9));
+
+    grid-template: auto 1fr / auto minmax(0, 1fr);
+    gap: 0.75rem 1.25rem;
+    justify-items: start;
+  }
+
+  .cats-board {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .cats-bar {
+    grid-area: 1 / 2;
+  }
+
+  .cats-bar p {
+    flex-basis: 100%;
+  }
+
+  .cats-help {
+    grid-area: 2 / 2;
+  }
+}
+
+/* A small screen: the window covers the desktop and the dock. The menu still opens every app. */
+@container laptop (max-width: 40rem) or (max-height: 24rem) {
+  .window,
+  .window[data-app='calculator']:not([data-full='true']) {
+    inset: 0;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .window-lights [data-light='full'] {
+    display: none;
+  }
+
+  .window-lights button {
+    width: 2.4rem;
+  }
+
+  .clock span:first-child {
+    display: none;
+  }
 }
 
 /* The sketchbook, open. */
@@ -671,47 +1356,320 @@ a {
   padding: 4.25rem 1rem 1rem;
 }
 
-.notebook {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: min(60rem, 100%);
-  height: min(36rem, 100%);
-  overflow-y: auto;
-  background:
-    linear-gradient(90deg, transparent 46%, rgb(29 36 51 / 0.16) 50%, transparent 54%),
-    #f8f4e8;
-  border: 0.5rem solid #c23a3c;
+/* Open on the desk: a red cover, thick paper, and a wire that the pages turn around. */
+.scene-sketchbook {
+  overflow: clip;
+}
+
+.sketchbook {
+  position: relative;
+  width: min(100%, 36rem);
+  height: min(100cqh - 5.25rem, 150cqw);
+  background: #c23a3c;
+  border: 0.6rem solid #c23a3c;
   border-radius: 0.75rem;
+  box-shadow: 0 1.25rem 2.5rem rgb(20 14 10 / 0.45);
+  cursor: pointer;
+  /* A drag turns the page. It never scrolls or selects. */
+  touch-action: pinch-zoom;
+  user-select: none;
 }
 
-.notebook article {
-  padding: 2rem 2.5rem;
+.sketchbook[data-two='true'] {
+  width: min(100%, 66rem, (100cqh - 5.25rem) * 1.42);
+  height: auto;
+  aspect-ratio: 1.42;
 }
 
-.notebook article h3 {
-  margin-bottom: 0.5rem;
-  font-size: 1.5rem;
+.sketch-tools {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.sketch-pages {
+  position: absolute;
+  inset: 0;
+  /* Between the pages too, so the red cover never shows through a hairline. */
+  background: #d9d0bd;
+  border-radius: 0.3rem;
+  perspective: 150rem;
+  transform-style: preserve-3d;
+}
+
+.sketch-pages > .sketch-page,
+.sketch-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-two='true'] .sketch-pages > .sketch-page,
+[data-two='true'] .sketch-sheet {
+  width: 50%;
+}
+
+.sketch-pages > .sketch-page[data-side='left'] {
+  right: auto;
+  left: 0;
+}
+
+.sketch-sheet {
+  transform-origin: left;
+  transform-style: preserve-3d;
+  transition: transform 0.8s ease-in-out;
+}
+
+.sketch-sheet > .sketch-page {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.sketch-sheet > .sketch-page[data-side='left'] {
+  transform: rotateY(180deg);
+}
+
+/* A page alone goes around the wire to the back, out of sight. */
+[data-two='false'] .sketch-sheet > .sketch-page {
+  transition: opacity 0.2s;
+}
+
+[data-two='false'] .sketch-sheet[data-turned='true'] > .sketch-page {
+  opacity: 0;
+  transition-delay: 0.5s;
+}
+
+/* Paper with a little grain, darker toward the wire. */
+.sketch-page {
+  --wire: 90deg;
+
+  container: page / size;
+  color: #3d3c40;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive;
+  background:
+    linear-gradient(var(--wire), rgb(70 55 35 / 0.22), transparent 9%),
+    radial-gradient(rgb(110 90 60 / 0.1) 0.6px, transparent 0.9px) 0 0 / 5px 5px,
+    radial-gradient(rgb(110 90 60 / 0.07) 0.6px, transparent 0.9px) 2px 3px / 7px 7px,
+    #f6f1e2;
+  border-radius: 0 0.3rem 0.3rem 0;
+}
+
+.sketch-page[data-side='left'] {
+  --wire: 270deg;
+
+  border-radius: 0.3rem 0 0 0.3rem;
+}
+
+/* The wire: one ring every 1.6rem, through a hole in each page. */
+.sketch-wire {
+  --outer-hole: transparent;
+
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  left: 0;
+  width: 2.6rem;
+  background:
+    radial-gradient(circle at 0.4rem 50%, var(--outer-hole) 0.17rem, transparent 0.2rem) 0 0 / 100% 1.6rem no-repeat round,
+    radial-gradient(circle at calc(100% - 0.4rem) 50%, #4a3b30 0.17rem, transparent 0.2rem) 0 0 / 100% 1.6rem no-repeat round,
+    linear-gradient(transparent 42%, #4b4f56 42% 47%, #c3c8ce 47% 53%, #565b62 53% 59%, transparent 59%) 0.4rem 0 / calc(100% - 0.8rem)
+      1.6rem no-repeat round;
+  transform: translate3d(-50%, 0, 0.75rem);
+  pointer-events: none;
+}
+
+[data-two='true'] .sketch-wire {
+  --outer-hole: #4a3b30;
+
+  left: 50%;
+}
+
+/* The drawing takes the room that its note leaves. The bottom is for the arrows. */
+.sketch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.25rem 1.25rem 3rem 2.25rem;
+}
+
+.sketch-page[data-side='left'] .sketch {
+  padding-right: 2.25rem;
+  padding-left: 1.25rem;
+}
+
+.sketch > svg {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url('#pencil');
+}
+
+.sketch-again {
+  opacity: 0.35;
+  transform: translate(1.3px, -1px) rotate(0.35deg);
+}
+
+.sketch-again .sketch-words {
+  display: none;
+}
+
+.sketch-words {
+  font-size: 13px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.sketch-note h3 {
+  margin: 0;
+  font-size: clamp(1.125rem, 6cqw, 1.625rem);
+  line-height: 1.3;
+  text-decoration: underline 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.sketch-note p {
+  margin: 0.4rem 0 0;
+  font-size: clamp(0.9375rem, 4cqw, 1.125rem);
+  line-height: 1.5;
+}
+
+.sketch-note .sketch-date {
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+/* Not every note is straight. */
+:is(.sketch-character, .sketch-laptop) .sketch-note {
+  transform: rotate(-1.2deg);
+}
+
+.sketch-hands .sketch-note {
+  transform: rotate(0.8deg);
+}
+
+/* A phone on its side: the note beside the drawing. */
+@container page (min-aspect-ratio: 5 / 4) {
+  .sketch {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 1rem;
+  }
+
+  .sketch > svg {
+    height: 100%;
+  }
+
+  .sketch-note {
+    flex: 0 0 42%;
+  }
+}
+
+/* Pencil arrows in the bottom corners. */
+.sketch-turn {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  min-height: 2.75rem;
+  padding: 0;
+  color: #3d3c40;
+  background: none;
+  border: 0;
+}
+
+[data-two='false'] .sketch-turn {
+  left: 1.25rem;
+}
+
+.sketch-turn[data-next] {
+  right: 0;
+  left: auto;
+}
+
+.sketch-turn svg {
+  width: 2.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Faint, not gone, so the Tab key does not lose its place. */
+.sketch-turn[aria-disabled='true'] {
+  opacity: 0.2;
+  cursor: default;
+}
+
+.layout[data-instant='true'] .sketch-sheet,
+.layout[data-instant='true'] .sketch-sheet > .sketch-page {
+  transition: none;
 }
 
 /* The bookshelf, full screen: three rows of wood boards with the covers facing out. */
 .scene-bookshelf {
   overflow-y: auto;
-  background: #8a5a33;
+  background: linear-gradient(#7d5030, #6a4125);
 }
 
 .scene-bookshelf .exit {
   position: fixed;
+  z-index: 3;
 }
 
 .shelf-wall {
   display: grid;
-  gap: 1.5rem;
-  max-width: 76rem;
+  gap: clamp(1rem, 3cqh, 1.75rem);
+  align-content: safe center;
+  max-width: 68rem;
   min-height: 100%;
   margin: 0 auto;
-  padding: 1rem clamp(1rem, 4vw, 3rem) 2rem;
-  align-content: start;
+  padding: 1rem clamp(0.75rem, 4cqw, 3rem) 1.5rem;
   color: #f5f1e6;
+}
+
+.shelf-wall header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  min-height: 2.75rem;
+  padding-right: 8rem;
+}
+
+.shelf-wall h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.shelf-keys {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.shelf-keys kbd {
+  padding: 0.05em 0.4em;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+}
+
+.shelf-keys kbd + kbd {
+  margin-left: 0.75rem;
 }
 
 .shelf-wall ul {
@@ -720,32 +1678,11 @@ a {
   list-style: none;
 }
 
-.shelf-wall .shelf-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding-right: 8rem;
-}
-
-/* Paper notes pinned to the shelf. */
-.shelf-notes li {
-  flex: 1 1 12rem;
-  max-width: 18rem;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  color: #1d2433;
-  background: #f3dc9a;
-}
-
-.shelf-notes strong {
-  display: block;
-}
-
+/* Five to a board. A phone held upright has two. */
 .shelf-books {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(6rem, 15vw, 9.5rem), 1fr));
-  row-gap: 1.75rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: clamp(1.25rem, 3.5cqh, 2rem);
 }
 
 /* Each book stands on its own piece of board; together they make one long shelf. */
@@ -755,45 +1692,392 @@ a {
   align-items: end;
   padding: 0 0.6rem;
   border-bottom: 0.9rem solid #d9a066;
-  box-shadow: 0 0.4rem 0 #5f3c20;
+  box-shadow: 0 0.4rem 0 #4d2f19;
+}
+
+/* The book in the hands leaves its place empty. */
+.shelf-books li[data-out='true'] .cover {
+  visibility: hidden;
 }
 
 .cover {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 2 / 3;
+  width: min(100%, 22cqh);
   padding: 0;
-  overflow: hidden;
-  font-weight: 700;
-  line-height: 1.25;
+  background: none;
   border: 0;
   border-radius: 0.125rem 0.375rem 0.375rem 0.125rem;
-  box-shadow: inset 0.4rem 0 0 rgb(0 0 0 / 0.16);
+  transition: transform 0.2s ease;
 }
 
-.cover span {
-  min-width: 0;
-  max-width: 100%;
-  padding: 0.5rem 0.4rem 0.5rem 0.8rem;
-  overflow-wrap: anywhere;
+/* The chosen one comes a little off the shelf. */
+.cover:hover,
+.cover:focus {
+  transform: translateY(-5px);
 }
 
-.cover img {
+.cover:hover {
+  background: none;
+}
+
+.cover:focus {
+  outline: 3px solid #f0b43c;
+  outline-offset: 3px;
+}
+
+/* The front of a book, on the shelf and in the hands. Its lettering grows with it. */
+.book-front {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  object-fit: cover;
+  text-align: left;
+  border-radius: 0.125rem 0.375rem 0.375rem 0.125rem;
+  container-type: inline-size;
+}
+
+.book-front svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-.cover:hover,
-.cover[aria-pressed='true'] {
-  outline: 3px solid #f5f1e6;
+/* The fold beside the spine. */
+.book-front::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5%;
+  background: rgb(0 0 0 / 0.18);
 }
 
-.shelf-about {
-  --accent: #ffd9a8;
+.book-front > :is(strong, span) {
+  position: absolute;
+  left: 11cqw;
+  max-width: 82cqw;
+  line-height: 1.15;
+}
 
-  min-height: 8rem;
+.book-front > strong {
+  top: 8cqw;
+  font-size: 13.5cqw;
+}
+
+.book-front > span {
+  bottom: 5cqw;
+  padding: 1.5cqw 3cqw;
+  font-size: 7cqw;
+  color: #f5f1e6;
+  background: rgb(29 36 51 / 0.72);
+  border-radius: 1.5cqw;
+}
+
+/* One book in the hands, over the shelf. */
+.open-book {
+  --page: min(21rem, 42cqw, 48cqh);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  padding-top: 3.25rem;
+  overflow: hidden;
+  background: rgb(20 14 10 / 0.72);
+  animation: scene-in 0.3s ease;
+}
+
+.open-book:focus {
+  outline: none;
+}
+
+.book {
+  /* The hard cover stands out this far around the pages. */
+  --rim: 0.9rem;
+  /* And the edges of the other pages this far past the top one. */
+  --pages: 0.7rem;
+
+  position: relative;
+  width: calc(var(--page) * 2);
+  height: calc(var(--page) * 1.5);
+  perspective: 90rem;
+  animation: book-to-middle 0.9s ease-in-out;
+}
+
+.book > * {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+}
+
+/* The back cover, under everything. */
+.book > .book-board {
+  top: calc(var(--rim) * -0.6);
+  width: calc(50% + var(--rim));
+  height: calc(100% + var(--rim) * 1.2);
+  background: var(--board);
+  border-radius: 0 0.5rem 0.5rem 0;
+  box-shadow: 0 1rem 1.75rem rgb(0 0 0 / 0.45);
+}
+
+/* The edges of all the other pages, seen past the top one. */
+.book > .book-edges {
+  width: calc(50% + var(--pages));
+  height: calc(100% + var(--pages) * 0.4);
+  background: repeating-linear-gradient(90deg, #f3ebd8 0 1.5px, #b9ad92 1.5px 2.5px) #e6dcc4;
+  border-radius: 0 0.3rem 0.4rem 0;
+}
+
+/* One side of the open book. The paper gets darker toward the fold. */
+.book-side {
+  overflow: hidden;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #2a2620;
+  background: linear-gradient(90deg, #b8ab8e, #e9dfc8 5%, #f8f3e6 16%, #faf6ea 88%, #efe6d2);
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
+/* Glued to the inside of the cover, whose rim shows around it. */
+.book-side[data-side='left'] {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: linear-gradient(270deg, #b8ab8e, #e9dfc8 5%, #f8f3e6 16%, #faf6ea 88%, #efe6d2);
+  border-radius: 0.25rem 0 0 0.25rem;
+}
+
+.book-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+  height: 100%;
+  padding: clamp(1rem, 3cqh, 2rem) clamp(1rem, 2.5cqw, 1.75rem) clamp(1rem, 3cqh, 1.75rem) clamp(1.4rem, 3cqw, 2.25rem);
+  overflow-y: auto;
+}
+
+.book-page > * {
+  margin: 0;
+}
+
+.book-page h3 {
+  font-size: clamp(1.3rem, 3.6cqh, 1.75rem);
+  line-height: 1.2;
+}
+
+.book-page .kind {
+  font-style: italic;
+}
+
+/* The cover and the buttons keep the lettering of the site. */
+.book-side :is(.book-front, .book-actions) {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* The big first letter of a chapter. */
+.book-about::first-letter {
+  float: left;
+  padding: 0.06em 0.1em 0 0;
+  font-size: 3.1em;
+  line-height: 0.8;
+  color: var(--accent);
+}
+
+.book-side[data-side='left'] .book-front {
+  width: auto;
+  height: 68%;
+  border-radius: 0.125rem;
+}
+
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+/* Only for an upright phone, where the inside of the cover is off the screen. */
+.book-plate {
+  display: none;
+}
+
+.book-link {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  font-weight: 700;
+  color: #1d2433;
+  text-decoration: none;
+  background: #f0b43c;
+  border-radius: 0.5rem;
+}
+
+.book-link:hover {
+  background: #ffc857;
+}
+
+.book-back {
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  color: #1d2433;
+  background: none;
+  border: 1.5px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.book-back:hover {
+  background: rgb(29 36 51 / 0.08);
+}
+
+/* The front cover turns over once, about the fold, and stays open. */
+.book > .book-lid {
+  top: calc(var(--rim) * -0.6);
+  width: calc(50% + var(--rim));
+  height: calc(100% + var(--rim) * 1.2);
+  transform: rotateY(-180deg);
+  transform-origin: left;
+  transform-style: preserve-3d;
+  animation: book-open 0.9s ease-in-out;
+}
+
+.book-lid > * {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  backface-visibility: hidden;
+}
+
+.book-inside {
+  padding: calc(var(--rim) * 0.6) 0 calc(var(--rim) * 0.6) var(--rim);
+  background: var(--board);
+  border-radius: 0.5rem 0 0 0.5rem;
+  transform: rotateY(180deg);
+}
+
+@keyframes book-open {
+  from {
+    transform: rotateY(0);
+  }
+}
+
+.open-book[data-closing='true'] .book-lid {
+  transform: none;
+  animation: book-close 0.6s ease-in-out;
+}
+
+.open-book[data-closing='true'] .book {
+  transform: translateX(-25%);
+  animation: book-from-middle 0.6s ease-in-out;
+}
+
+@keyframes book-close {
+  from {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes book-from-middle {
+  from {
+    transform: none;
+  }
+}
+
+/* Closed, the book is in the middle. Open, its spine is. */
+@keyframes book-to-middle {
+  from {
+    transform: translateX(-25%);
+  }
+}
+
+/* Upright phone: one page fills the width, and the cover opens off the side of the screen. */
+@container (max-aspect-ratio: 9 / 10) {
+  .shelf-books {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .open-book {
+    --page: min(76cqw, 50cqh);
+  }
+
+  /* It opens in place. */
+  .book {
+    width: var(--page);
+    height: calc(var(--page) * 1.75);
+    animation: none;
+  }
+
+  .book > * {
+    left: 0;
+    width: 100%;
+  }
+
+  .book > :is(.book-board, .book-lid) {
+    width: calc(100% + var(--rim));
+  }
+
+  .book > .book-edges {
+    width: calc(100% + var(--pages));
+  }
+
+  .open-book[data-closing='true'] .book {
+    transform: none;
+    animation: none;
+  }
+
+  .book-plate {
+    display: grid;
+    flex: 1 1 0;
+    place-items: center;
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  .book-plate .book-front {
+    width: auto;
+    height: 100%;
+  }
+}
+
+/* A phone on its side: a wide, low book. */
+@container (max-height: 30rem) and (min-aspect-ratio: 9 / 10) {
+  .open-book {
+    --page: min(36cqw, 21rem);
+
+    padding-top: 0;
+  }
+
+  .book {
+    height: 84cqh;
+  }
+
+  .book-page {
+    gap: 0.35rem;
+    padding: 0.6rem 0.9rem 0.6rem 1.4rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  .book-actions > * {
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (hover: none) {
+  .shelf-keys {
+    display: none;
+  }
+}
+
+.layout[data-instant='true'] :is(.cover, .open-book, .open-book *, .open-book *::after) {
+  transition: none;
+  animation: none;
 }
 
 /* Playing the guitar, like in a game: only the chord wheel, beside the character. */
@@ -896,25 +2180,6 @@ a {
   background: rgb(12 16 32 / 0.42);
 }
 
-@media (max-width: 800px) {
-  .notebook {
-    display: block;
-  }
-
-  .notebook article {
-    padding: 1.25rem;
-  }
-
-  .shelf-wall .shelf-notes {
-    padding-top: 3.25rem;
-    padding-right: 0;
-  }
-
-  .shelf-books .cover {
-    font-size: 0.78rem;
-  }
-}
-
 /* Upright phone: the laptop page fills the screen, because the 3D one is too small to read on. */
 @container (max-aspect-ratio: 9 / 10) {
   .laptop-screen {
@@ -1006,17 +2271,6 @@ a {
   margin-top: 0;
 }
 
-/* A phone on its side: the dressing room menu leaves space for the settings beside it. */
-@media (max-height: 480px) {
-  .hud {
-    width: min(21rem, 48%);
-  }
-
-  .hud-keys {
-    display: none;
-  }
-}
-
 /* Without the 3D, a narrow screen stacks the picture above the text. */
 @media (max-width: 800px) {
   .layout[data-scene='false'] {
@@ -1053,27 +2307,20 @@ a {
     font-size: 0.8125rem;
   }
 
-  .layout[data-scene='true'] :is(main, .hud) {
-    right: 0.75rem;
-    bottom: 0.75rem;
-  }
-
   .layout[data-scene='true'] main {
     max-height: 40svh;
   }
 }
 
-/* Upright phone: a full-height view would cut off both sides of the room, and a wider lens is
-   not comfortable, so the room keeps its shape and the wall color fills the rest. */
+/* Upright phone: the room fills the screen, and the view follows the character (CameraRig.tsx). */
 @media (max-aspect-ratio: 9 / 10) {
   .chords {
     left: 50%;
     transform: translateX(-50%);
   }
 
-  .scene {
-    top: 6.75rem;
-    height: min(91vw, 60svh);
+  .use-prompt {
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -1116,4 +2363,13 @@ button.use-prompt {
   font: inherit;
   font-weight: 700;
   text-align: center;
+}
+
+/* Only for screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

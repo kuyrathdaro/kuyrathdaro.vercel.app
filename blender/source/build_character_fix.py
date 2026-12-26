@@ -495,3 +495,169 @@ def show_fix(on=True):
         if light:
             light.hide_render = False
     scene.frame_set(0)
+
+
+# ---------------------------------------------------------------------------------------------
+# Hands, second version (2026-12-26): slimmer palm, knuckles, fingers of different lengths, and a wrist
+# that runs into the arm. Built on the joints of the rig. Run apply_hands() after apply_fix() and
+# build_outfits.py, then the export steps. It changes only the hands and the bare forearms.
+# ---------------------------------------------------------------------------------------------
+
+HAND2_TRIS = 1250
+WRIST = Vector((0.3368, -0.0373, 0.7482))
+UP_ARM = (Vector((0.2662, -0.0015, 0.9327)) - WRIST).normalized()
+# Per finger: knuckle, bone lengths, radius at the base, sideways lean, extra curl (degrees).
+FINGERS = {
+    "index": ((0.3525, -0.0800, 0.6690), (0.034, 0.021, 0.016), 0.0087, 2.0, 0),
+    "middle": ((0.3545, -0.0600, 0.6660), (0.037, 0.024, 0.017), 0.0089, 0.5, 1),
+    "ring": ((0.3535, -0.0403, 0.6690), (0.034, 0.022, 0.016), 0.0084, -1.2, 3),
+    "little": ((0.3505, -0.0222, 0.6750), (0.027, 0.017, 0.014), 0.0074, -3.5, 5),
+}
+CURL = (7, 12, 9)
+THUMB = [Vector(p) for p in ((0.3400, -0.0560, 0.7240), (0.3350, -0.0815, 0.6960), (0.3315, -0.0965, 0.6690), (0.3290, -0.1030, 0.6500))]
+THUMB_R = (0.0125, 0.0103, 0.0091, 0.0076)
+
+
+def finger_points(name):
+    start, lengths, _, lean, extra = FINGERS[name]
+    point = Vector(start)
+    direction = Vector((0.0, -math.sin(math.radians(lean)), -1.0)).normalized()
+    points = [point]
+    for length, bend in zip(lengths, CURL):
+        direction = (Matrix.Rotation(math.radians(bend + extra), 3, "Y") @ direction).normalized()
+        point = point + direction * length
+        points.append(point)
+    return points
+
+
+def build_hand2(side, col):
+    bm = bmesh.new()
+    m = Matrix.Diagonal((side, 1, 1, 1))
+    # Wrist: an oval, wider than thick, running up into the forearm.
+    for dy in (-0.0080, 0.0, 0.0080):
+        add_capsule(bm, WRIST + UP_ARM * 0.040 + Vector((0, dy * 0.3, 0)), WRIST + Vector((0.001, dy, 0)), 0.0165, 0.0158, m)
+    # Back of the hand: one bone to each knuckle, spreading out of the wrist.
+    for (name, (start, _, r, _, _)), dy in zip(FINGERS.items(), (-0.0125, -0.0045, 0.0045, 0.0120)):
+        k = Vector(start)
+        add_capsule(bm, WRIST + Vector((0.003, dy - 0.001, -0.004)), k + Vector((-0.0015, 0, 0.004)), 0.0140, 0.0112, m)
+        add_sphere(bm, k + Vector((0.0022, 0, 0.001)), r * 1.03, matrix=m)  # knuckle
+    add_sphere(bm, (0.3465, -0.0500, 0.6980), 1.0, (0.0125, 0.0330, 0.0300), m)
+    # The two soft pads of the palm.
+    add_sphere(bm, (0.3375, -0.0660, 0.7030), 1.0, (0.0125, 0.0150, 0.0250), m)
+    add_sphere(bm, (0.3405, -0.0230, 0.7020), 1.0, (0.0115, 0.0105, 0.0270), m)
+    for name, (_, _, r, _, _) in FINGERS.items():
+        points = finger_points(name)
+        radii = (r, r * 0.95, r * 0.86, r * 0.76)
+        for a, b, ra, rb in zip(points, points[1:], radii, radii[1:]):
+            add_capsule(bm, a, b, ra, rb, m)
+        add_sphere(bm, points[1], r * 0.99, matrix=m)  # middle joint
+    for a, b, ra, rb in zip(THUMB, THUMB[1:], THUMB_R, THUMB_R[1:]):
+        add_capsule(bm, a, b, ra, rb, m)
+    add_sphere(bm, THUMB[2], THUMB_R[2] * 1.05, matrix=m)
+    return fuse("fix_hand_" + ("L" if side > 0 else "R"), bm, voxel=0.0010, smooth=0.6, smooth_iterations=8, tris=HAND2_TRIS, col=col)
+
+
+def _near(p, points):
+    best = (9.0, 0.0)
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        ab = b - a
+        t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+        best = min(best, ((p - (a + ab * t)).length, i + t))
+    return best
+
+
+def hand_weights(p):
+    """Bone weights of a point on the left hand. All four fingers bend at both joints: the end of the
+    index finger follows fingers_02, whose joint is at the same height, so index and fingers_01
+    must curl by about the same angle."""
+    arm = _smooth(((p - WRIST).dot(UP_ARM) + 0.010) / 0.026)
+    if arm > 0:
+        return {"forearm": arm, "hand": 1 - arm}
+    lines = {n: finger_points(n) for n in FINGERS}
+    name, (gap, _) = min(((n, _near(p, pts)) for n, pts in lines.items()), key=lambda i: i[1][0])
+    thumb_gap, along = _near(p, THUMB)
+    if thumb_gap < gap and p.y < -0.060:
+        w = _smooth((along - 0.35) / 0.75) * _smooth((0.0200 - thumb_gap) / 0.006)
+        return {"thumb": w, "hand": 1 - w}
+    knuckle = FINGERS[name][0][2]
+    bend = _smooth((knuckle + 0.004 - p.z) / 0.015)
+    tip = _smooth((0.6440 - p.z) / 0.014)
+    base = "index" if name == "index" else "fingers_01"
+    return {"hand": 1 - bend, base: bend * (1 - tip), "fingers_02": bend * tip}
+
+
+def weight_hands2(ob):
+    rig = bpy.data.objects["character_rig"]
+    ob.vertex_groups.clear()
+    for md in [m for m in ob.modifiers if m.type == "ARMATURE"]:
+        ob.modifiers.remove(md)
+    for v in ob.data.vertices:
+        co = ob.matrix_world @ v.co
+        s = "L" if co.x > 0 else "R"
+        for bone, w in hand_weights(Vector((abs(co.x), co.y, co.z))).items():
+            if w > 0.001:
+                g = ob.vertex_groups.get(f"{bone}.{s}") or ob.vertex_groups.new(name=f"{bone}.{s}")
+                g.add([v.index], w, "REPLACE")
+    world = ob.matrix_world.copy()
+    ob.parent = rig
+    ob.matrix_world = world
+    ob.modifiers.new("armature", "ARMATURE").object = rig
+
+
+ARM_LENGTH = 0.2009
+TAPER = 0.58
+
+
+def taper_arms():
+    """Center the bare forearms on the arm bones and slim them toward the wrist, so they run into the
+    hand. They are cut from the jacket sleeves, which hang off to one side of the bones: that left
+    the wrist beside the arm, with the open end of the arm showing."""
+    ob = bpy.data.objects["outfit_casual_arms"]
+    if ob.get("tapered"):
+        return
+    elbow = WRIST + UP_ARM * ARM_LENGTH
+    down = -UP_ARM
+    rows = []
+    for v in ob.data.vertices:
+        s = 1 if v.co.x > 0 else -1
+        p = Vector((v.co.x * s, v.co.y, v.co.z))
+        rows.append((v, s, p, (p - elbow).dot(down) / ARM_LENGTH))
+
+    def middle(t):
+        near = [p - (elbow + down * u * ARM_LENGTH) for _, s, p, u in rows if s > 0 and abs(u - t) < 0.12]
+        if len(near) < 6:
+            return None
+        axis = [sorted(q[i] for q in near) for i in range(3)]
+        off = Vector([(a[0] + a[-1]) / 2 for a in axis])
+        return off - down * off.dot(down)
+
+    steps = [(t / 10, middle(t / 10)) for t in range(0, 11)]
+    steps = [(t, m) for t, m in steps if m is not None]
+    for v, s, p, t in rows:
+        if t <= 0:
+            continue
+        u = min(t, 1.0)
+        lo = max((x for x in steps if x[0] <= u), default=steps[0], key=lambda x: x[0])
+        hi = min((x for x in steps if x[0] >= u), default=steps[-1], key=lambda x: x[0])
+        mix = 0 if hi[0] == lo[0] else (u - lo[0]) / (hi[0] - lo[0])
+        off = lo[1].lerp(hi[1], mix)
+        base = elbow + down * t * ARM_LENGTH
+        q = p - base - off
+        q = base + off * (1 - _smooth(u / 0.7)) + q * (1 - TAPER * u * u)
+        v.co = Vector((q.x * s, q.y, q.z))
+    ob["tapered"] = True
+
+
+def apply_hands():
+    """Swap only the hands. The head is left as it is."""
+    col = fix_collection()
+    parts = [build_hand2(s, col) for s in (1, -1)]
+    target = bpy.data.objects["character_hands"]
+    old = target.data
+    target.data = _joined_mesh("character_hands_new", parts, target)
+    old.name, old.use_fake_user = "character_hands_v1", True
+    target.data.name = "character_hands"
+    weight_hands2(target)
+    taper_arms()
+    col.hide_viewport = col.hide_render = True
+    return sum(len(p.vertices) - 2 for p in target.data.polygons)

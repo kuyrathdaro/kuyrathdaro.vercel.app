@@ -14,8 +14,8 @@ type Props = {
 }
 
 /**
- * A game-style dressing room over the 3D view, like a clothes shop in a game: browse and each
- * outfit shows on the character at once, then wear it or go back.
+ * A game-style dressing room over the 3D view, like an outfit screen in a game: every outfit is a
+ * picture. Picking one shows it on the character at once, then wear it or go back.
  */
 export function WardrobeMenu({ worn, trying, onTry, onWear, onBack }: Props) {
   // The menu itself takes focus, so Enter wears and the arrows browse until a button is tabbed to.
@@ -34,10 +34,13 @@ export function WardrobeMenu({ worn, trying, onTry, onWear, onBack }: Props) {
   useEffect(() => {
     const step = (by: number) => onTry(WARDROBE_OUTFITS[(index + by + count) % count].id)
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       const key = event.key.toLowerCase()
-      if (key === 'arrowleft' || key === 'a') step(-1)
-      else if (key === 'arrowright' || key === 'd') step(1)
+      const numbered = /^[1-9]$/.test(key) ? WARDROBE_OUTFITS[Number(key) - 1] : undefined
+      if (['arrowleft', 'arrowup', 'a', 'w'].includes(key)) step(-1)
+      else if (['arrowright', 'arrowdown', 'd', 's'].includes(key)) step(1)
+      else if (numbered) onTry(numbered.id)
       // Enter on a focused button already clicks it.
       else if (key === 'enter' && !(event.target instanceof HTMLButtonElement)) onWear()
       else return
@@ -50,34 +53,35 @@ export function WardrobeMenu({ worn, trying, onTry, onWear, onBack }: Props) {
   return (
     <section ref={menu} className="hud" aria-label="Wardrobe" tabIndex={-1}>
       <p className="hud-title">Wardrobe</p>
-      <div className="hud-pick">
-        <button
-          type="button"
-          aria-label="Previous outfit"
-          onClick={() => onTry(WARDROBE_OUTFITS[(index - 1 + count) % count].id)}
-        >
-          ‹
-        </button>
-        <div aria-live="polite">
-          <strong>
-            {current.name}
-            {current.id === worn && <span className="wearing">Wearing</span>}
-          </strong>
-          <span className="hud-note">{current.note}</span>
-        </div>
-        <button
-          type="button"
-          aria-label="Next outfit"
-          onClick={() => onTry(WARDROBE_OUTFITS[(index + 1) % count].id)}
-        >
-          ›
-        </button>
-      </div>
-      <ol className="hud-dots" aria-hidden="true">
-        {WARDROBE_OUTFITS.map(({ id }) => (
-          <li key={id} data-on={id === current.id} />
+      <ul className="hud-outfits">
+        {WARDROBE_OUTFITS.map(({ id, name, image }, at) => (
+          <li key={id}>
+            <button
+              type="button"
+              className="hud-outfit"
+              aria-pressed={id === current.id}
+              onClick={(event) => {
+                onTry(id)
+                // After a mouse click the menu keeps the keys, so Enter wears what was picked.
+                if (event.detail > 0) menu.current?.focus({ preventScroll: true })
+              }}
+            >
+              <span className="hud-picture">
+                <img src={image} alt="" width={240} height={320} draggable={false} />
+                <kbd aria-hidden="true">{at + 1}</kbd>
+              </span>
+              <span className="hud-name">
+                {name}
+                {id === worn && <span className="wearing">Wearing</span>}
+              </span>
+            </button>
+          </li>
         ))}
-      </ol>
+      </ul>
+      <p className="hud-note" aria-live="polite">
+        <span className="visually-hidden">{current.name}. </span>
+        {current.note}
+      </p>
       <div className="hud-actions">
         <button type="button" className="hud-wear" onClick={onWear}>
           {current.id === worn ? 'Keep wearing' : 'Wear this'}
@@ -87,7 +91,7 @@ export function WardrobeMenu({ worn, trying, onTry, onWear, onBack }: Props) {
         </button>
       </div>
       <p className="hud-keys" aria-hidden="true">
-        ← → browse · Enter wear · Esc back
+        <kbd>↑↓</kbd> pick <kbd>Enter</kbd> wear <kbd>Esc</kbd> back
       </p>
     </section>
   )

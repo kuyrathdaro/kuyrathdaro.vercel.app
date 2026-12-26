@@ -27,6 +27,7 @@ WORK_PARTS = [
 HEM_Z = 0.695
 HEM_RX, HEM_RY = 0.181, 0.130
 NECK_Z = 1.165
+NECK_RX, NECK_RY, NECK_Y = 0.061, 0.059, 0.008  # the neck where it leaves a T-shirt
 WRIST = {"L": Vector((0.316, -0.022, 0.741)), "R": Vector((-0.316, -0.022, 0.741))}
 FOREARM_DIR = {
     "L": (Vector((0.337, -0.037, 0.748)) - Vector((0.266, -0.002, 0.933))).normalized(),
@@ -46,7 +47,7 @@ COLORS = {
     "mat_zip": (0.300, 0.300, 0.315, 1),
     "mat_string": (0.030, 0.032, 0.045, 1),      # dark navy, reads on white
     "mat_tee_white": (0.880, 0.875, 0.860, 1),
-    "mat_tee_white_rib": (0.760, 0.755, 0.740, 1),
+    "mat_tee_white_rib": (0.840, 0.835, 0.820, 1),
     "mat_denim": (0.045, 0.095, 0.220, 1),       # mid blue jeans
     "mat_denim_light": (0.110, 0.190, 0.360, 1), # rolled cuff (inside of the denim)
     "mat_skin": None,                            # reuse the body's skin color as is
@@ -277,6 +278,99 @@ def fitted_band(name, col, mat, center, axis, t_bottom, t_top, bulge, reach=0.12
     return mesh_object(name, bm, col, mat)
 
 
+def round_neck(name, col, mat, surface, seg=36):
+    """Round T-shirt collar: a soft rib around the neck, lying on the shoulders of `surface`."""
+    tree = _bvh(surface)
+    # Cross-section: (outward from the neck, height over the cloth).
+    profile = [(-0.004, -0.006), (0.000, 0.006), (0.005, 0.0085), (0.012, 0.0085), (0.018, 0.006), (0.021, -0.003)]
+    bm = bmesh.new()
+    rows = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        row = []
+        for out, up in profile:
+            x, y = (NECK_RX + out) * math.sin(a), NECK_Y - (NECK_RY + out) * math.cos(a)
+            loc, _, _, _ = tree.ray_cast(Vector((x, y, 1.4)), Vector((0, 0, -1)))
+            row.append(bm.verts.new((x, y, loc.z + up)))
+        rows.append(row)
+    for i in range(seg):
+        r0, r1 = rows[i], rows[(i + 1) % seg]
+        for j in range(len(profile) - 1):
+            bm.faces.new((r0[j], r1[j], r1[j + 1], r0[j + 1]))
+    bm.normal_update()
+    if sum(f.normal.z for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return mesh_object(name, bm, col, mat, face_dir=(0, 0, 0))
+
+
+def sleeve_hem(name, col, mat, tee, co, no, side, seg=28):
+    """Rounds off the cut edge of a short sleeve and puts a soft rolled hem on it. The cut runs
+    ragged into the armpit, where the sleeve meets the chest, so the edge is evened out first."""
+    s = 1 if side == "L" else -1
+    bm = bmesh.new()
+    bm.from_mesh(tee.data)
+    edge = {v for e in bm.edges if e.is_boundary for v in e.verts if v.co.x * s > 0}
+    centre = sum((v.co for v in edge), Vector()) / len(edge)
+    up = Vector((0, 1, 0)).cross(no).normalized()
+    across = no.cross(up).normalized()
+    polar = sorted((math.atan2((v.co - centre).dot(across), (v.co - centre).dot(up)), (v.co - centre).length) for v in edge)
+    middle = sorted(r for _, r in polar)[len(polar) // 2]
+
+    def raw(a):
+        near = sorted(polar, key=lambda p: abs(math.remainder(p[0] - a, 2 * math.pi)))[:2]
+        return min(sum(r for _, r in near) / 2, middle * 1.12)
+
+    radii = [raw(2 * math.pi * i / seg) for i in range(seg)]
+    for _ in range(3):
+        radii = [(radii[i - 1] + 2 * radii[i] + radii[(i + 1) % seg]) / 4 for i in range(seg)]
+
+    def spot(a, out=0.0, along=0.0):
+        k = (a / (2 * math.pi) * seg) % seg
+        r = radii[int(k) % seg] * (1 - k % 1) + radii[(int(k) + 1) % seg] * (k % 1)
+        return centre + (up * math.cos(a) + across * math.sin(a)) * (r + out) + no * along
+
+    for v in edge:
+        v.co = spot(math.atan2((v.co - centre).dot(across), (v.co - centre).dot(up)))
+    bm.to_mesh(tee.data)
+    bm.free()
+    profile = [(-0.004, -0.012), (0.006, -0.011), (0.008, -0.006), (0.0065, 0.001), (0.0, 0.004), (-0.008, 0.002)]
+    bm = bmesh.new()
+    rows = [[bm.verts.new(spot(2 * math.pi * i / seg, *p)) for p in profile] for i in range(seg)]
+    for i in range(seg):
+        r0, r1 = rows[i], rows[(i + 1) % seg]
+        for j in range(len(profile)):
+            k = (j + 1) % len(profile)
+            bm.faces.new((r0[j], r1[j], r1[k], r0[k]))
+    return mesh_object(name, bm, col, mat)
+
+
+def clean_arm_top(ob, co, no, side, below=0.05, inside=0.03):
+    """The arm is cut from the jacket sleeve, so its inner side has a notch where that sleeve met the
+    chest. Cut it off below the notch and run a plain tube from there up into the short sleeve."""
+    s = 1 if side == "L" else -1
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    geom = [g for seq in (bm.verts, bm.edges, bm.faces) for g in seq
+            if all(v.co.x * s > 0 for v in ([g] if isinstance(g, bmesh.types.BMVert) else g.verts))]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co + no * below, plane_no=no, clear_inner=True)
+    top = [e for e in bm.edges if e.is_boundary and all(abs((v.co - co).dot(no) - below) < 1e-4 and v.co.x * s > 0 for v in e.verts)]
+    for t in (0.4, 0.7, 1.0):
+        res = bmesh.ops.extrude_edge_only(bm, edges=top)
+        verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+        top = [g for g in res["geom"] if isinstance(g, bmesh.types.BMEdge)]
+        axis = arm_chain(side)[0] - arm_chain(side)[1]
+        step = axis.normalized() * (below + inside) * (0.4 if t == 0.4 else 0.3)
+        for v in verts:
+            v.co += step
+        c = sum((v.co for v in verts), Vector()) / len(verts)
+        for v in verts:
+            v.co = c + (v.co - c) * 1.03
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def hem(prefix, col, mat, height=0.035, bulge=0.006):
     fitted_band(f"{prefix}_hem", col, mat, Vector((0, 0, 0)), Vector((0, 0, 1)),
                 HEM_Z + 0.002, HEM_Z + height, bulge, reach=0.22, seg=56)  # 0.22: stop short of the sleeves
@@ -288,32 +382,15 @@ def cuffs(prefix, col, mat, length=0.03, bulge=0.005):
                     0.004, -length, bulge, reach=0.09, seg=24)
 
 
-def overlay_front_panel(ob, widen=1.35, lift=0.002):
-    """Lay the tee panel over the V opening of the blazer shape: widen it past the V edges and
-    sit it just in front of the surrounding cloth, so the bake shows no step or outline.
-    The panel is a thin closed box: only its front faces are kept, since projecting the back and
-    side faces onto the same surface would stack them and bake black."""
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    rot = ob.matrix_world.to_3x3()
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if (rot @ f.normal).y > -0.5], context="FACES")
-    bm.to_mesh(ob.data)
-    bm.free()
-    for v in ob.data.vertices:
-        co = ob.matrix_world @ v.co
-        x = co.x * widen
-        y = front_y(x, co.z, names=("character_blazer", "character_tee"))
-        if y is not None:
-            v.co = ob.matrix_world.inverted() @ Vector((x, y - lift, co.z))
-
-
 def build_hoodie():
     col = fresh_collection("outfit_hoodie")
     body = material("mat_hoodie")
     rib = material("mat_hoodie_rib")
-    for part in ("character_blazer", "character_tee", "character_tee_collar"):
-        copy_part(part, part.replace("character_", "outfit_hoodie_"), col, body)
-    overlay_front_panel(bpy.data.objects["outfit_hoodie_tee"])
+    # Only the jacket shape. The suit's shirt front and turtleneck, used here before, baked a dark V
+    # and a square outline on the white cloth (owner's report, 2026-12-26).
+    copy_part("character_blazer", "outfit_hoodie_blazer", col, body)
+    _BVH.pop("outfit_hoodie_blazer", None)
+    round_neck("outfit_hoodie_neck", col, body, "outfit_hoodie_blazer")
     surface_strip("outfit_hoodie_zip", col, material("mat_zip"), 0.0, 1.13, HEM_Z + 0.03, 0.006, lift=0.004)
     hood("outfit_hoodie_hood", col, body)
     hem("outfit_hoodie", col, rib)
@@ -382,12 +459,13 @@ def build_casual():
     bm.free()
     # No front panel: the blazer front is already smooth, and a panel laid over it baked a dark
     # line along its edge (owner's report, 2026-12-21).
-    copy_part("character_tee_collar", "outfit_casual_tee_collar", col, material("mat_tee_white_rib"))
     _BVH.pop("outfit_casual_tee", None)
+    # Its own round collar. The suit's turtleneck, used before, stuck out at the front like a bib
+    # and baked a dark outline (owner's report, 2026-12-26).
+    round_neck("outfit_casual_tee_collar", col, material("mat_tee_white_rib"), "outfit_casual_tee")
     for side in ("L", "R"):
         co, no = sleeve_cut(side)
-        fitted_band(f"outfit_casual_sleeve_hem_{side}", col, white, co, no, -0.018, 0.0, 0.004,
-                    reach=0.09, seg=24, surface="outfit_casual_tee")
+        sleeve_hem(f"outfit_casual_sleeve_hem_{side}", col, white, tee, co, no, side)
 
     # Forearms: the lower sleeves, starting just inside the short sleeve, shrunk onto the bones.
     arms = copy_part("character_blazer", "outfit_casual_arms", col, material("mat_skin"))
@@ -407,6 +485,8 @@ def build_casual():
         v.co = c + (v.co - c) * 0.72  # sleeves are wider than the arm inside them
     bm.to_mesh(arms.data)
     bm.free()
+    for side in ("L", "R"):
+        clean_arm_top(arms, *sleeve_cut(side), side)
 
     # Jeans: the same pants in denim, with a rolled cuff at each ankle.
     pants = copy_part("character_pants", "outfit_casual_jeans", col, material("mat_denim"))

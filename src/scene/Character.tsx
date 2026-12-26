@@ -25,7 +25,8 @@ type Props = {
   onSpot: (id: SpotId | null) => void
   /** Sitting on the desk chair at the laptop. */
   seated: boolean
-  /** Playing the guitar: takes it off the stand, or puts it back when this ends. */
+  /** Reaching for the guitar, and then playing it. */
+  taking: boolean
   playing: boolean
   /** Opening the wardrobe by hand, and the doors standing open afterwards. */
   opening: boolean
@@ -42,11 +43,11 @@ type Props = {
  * Stands still until the visitor does something: walks with the keys or a tap, looks at what
  * it uses, waves, and changes outfit in the wardrobe.
  */
-export function Character({ url, active, outfit, instant, waves, walker, onReach, onSpot, seated, playing, opening, opened, onSettled, asleep, unseen }: Props) {
+export function Character({ url, active, outfit, instant, waves, walker, onReach, onSpot, seated, taking, playing, opening, opened, onSettled, asleep, unseen }: Props) {
   const { scene, animations } = useGLTF(url, DRACO_PATH)
   const invalidate = useThree((state) => state.invalidate)
   const body = useRef<Group>(null)
-  useActing(scene, animations, { active, waves, instant, walker, body, onReach, onSpot, seated, playing, opening, opened, onSettled, asleep, unseen })
+  useActing(scene, animations, { active, waves, instant, walker, body, onReach, onSpot, seated, taking, playing, opening, opened, onSettled, asleep, unseen })
   useOutfitFade(scene, outfit, instant)
   const shadow = useMemo(() => makeContactShadow(0.38), [])
   const shadowMaterial = useMemo(() => makeShadowMaterial(), [])

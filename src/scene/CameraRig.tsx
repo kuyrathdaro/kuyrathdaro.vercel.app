@@ -1,10 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { MathUtils, Vector3 } from 'three'
-import { isCut, moveSeconds, viewOf, type ViewName } from './views'
+import { followSpot, isCut, moveSeconds, UPRIGHT, viewOf, type ViewName } from './views'
+import type { Point } from './walkArea'
 
 type Props = {
   view: ViewName
+  /** Where the character is, read every frame. The room view follows it on an upright phone. */
+  subject: Point
   /** Cut straight to the view (still mode or reduced motion). */
   instant: boolean
   /** The visitor pressed Stop: leave the camera exactly where it is. */
@@ -17,10 +20,16 @@ type Props = {
 }
 
 const SLOW_FRAME_SECONDS = 1 / 30
+/** How closely the view keeps up on an upright phone: about a quarter of a second behind. */
+const FOLLOW_RATE = 4
+const FOLLOWED = 0.002
 
-export function CameraRig({ view, instant, held, onMovingChange, onArrive, onSlow }: Props) {
+export function CameraRig({ view, subject, instant, held, onMovingChange, onArrive, onSlow }: Props) {
   const get = useThree((state) => state.get)
+  const upright = useThree(({ size }) => size.width / size.height < UPRIGHT)
+  const shape = useRef<boolean | null>(null)
   const shown = useRef<ViewName>('overview')
+  const following = useRef(false)
   const move = useRef({
     duration: 1,
     active: false,
@@ -31,17 +40,21 @@ export function CameraRig({ view, instant, held, onMovingChange, onArrive, onSlo
     to: new Vector3(),
   })
 
-  // Runs only when the visitor changes the view or a comfort setting.
+  // Runs only when the visitor changes the view or a comfort setting, or turns the phone.
   useEffect(() => {
     const { camera, invalidate } = get()
     const current = move.current
     const target = viewOf(view)
-    const cut = instant || isCut(shown.current, view)
+    const position = !upright ? target.position : view === 'overview' ? followSpot(subject) : (target.upright ?? target.position)
+    const reshaped = shape.current !== upright
+    const cut = instant || reshaped || isCut(shown.current, view)
+    shape.current = upright
     shown.current = view
     current.active = false
+    following.current = false
 
-    const arrived = camera.position.distanceTo(current.to.set(...target.position)) < 1e-4
-    if (!held && !arrived) {
+    const arrived = camera.position.distanceTo(current.to.set(...position)) < 1e-4
+    if ((!held || reshaped) && !arrived) {
       if (cut) {
         camera.position.copy(current.to)
         camera.rotation.set(target.pitch, target.yaw, 0, 'YXZ')
@@ -57,11 +70,27 @@ export function CameraRig({ view, instant, held, onMovingChange, onArrive, onSlo
     }
     onMovingChange(current.active)
     onArrive(current.active ? null : view)
-  }, [get, view, instant, held, onMovingChange, onArrive])
+  }, [get, view, subject, upright, instant, held, onMovingChange, onArrive])
 
   useFrame(({ camera, invalidate }, delta) => {
     const current = move.current
-    if (!current.active) return
+    if (!current.active) {
+      // Upright phone: slide along with the character while they walk, and come to rest with them.
+      if (!upright || held || shown.current !== 'overview') return
+      const spot = current.to.set(...followSpot(subject))
+      const away = camera.position.distanceTo(spot)
+      if (away > 0) {
+        if (instant || away < FOLLOWED) camera.position.copy(spot)
+        else camera.position.lerp(spot, 1 - Math.exp(-FOLLOW_RATE * Math.min(delta, 1 / 20)))
+        invalidate()
+      }
+      const sliding = !instant && away >= FOLLOWED
+      if (sliding !== following.current) {
+        following.current = sliding
+        onMovingChange(sliding)
+      }
+      return
+    }
 
     // The first delta covers the idle time before the move, so it is not a real frame.
     if (current.frames > 0) current.seconds += delta

@@ -20,7 +20,7 @@ Phase 2: bed, guitar, bookshelf, wardrobe, day and night toggle, character outfi
 - Sound is off by default and starts only after a visitor action.
 
 ## Content rules
-- Editable content lives in `src/data/*.json` (site, experiments, buildlog, books, currently, outfits, notes). Do not hard-code content in components.
+- Editable content lives in `src/data/*.json` (site, buildlog, books, outfits, notes). Do not hard-code content in components.
 - Use placeholder text and images, and mark them clearly as placeholders.
 - Do not use copyrighted cover art or images without my confirmation. Use spine colors and labels instead.
 
@@ -79,9 +79,9 @@ Before finishing any change that touches the camera, animation, or transitions, 
 - Foreground objects near the camera stay still. No particles or grass close to the view.
 
 ### Free walking and character actions
-- The visitor controls the character like a small game. On a computer: arrow keys or WASD walk, and E uses the object the character stands next to (a prompt shows "E" and what it does). Mouse clicks on the room do nothing: no clicking objects from across the room. On a touch screen: tapping the floor walks there around the furniture, and a Use button replaces E. E with nothing in reach makes the character wave.
+- The visitor controls the character like a small game. On a computer: arrow keys or WASD walk, and E uses the object the character stands next to (a prompt shows "E" and what it does). Mouse clicks on the room do nothing: no clicking objects from across the room. On a touch screen: tapping the floor walks there around the furniture, tapping an object walks up to it, and a Use button replaces E. E with nothing in reach makes the character wave.
 - The character walks or uses an object only after visitor input (a key, click, or tap). Never on load, on a timer, or on idle. Releasing the keys stops the character with a soft stop.
-- The camera stays fixed on the whole room, like a diorama. It never follows, turns with, or zooms to the character.
+- The camera stays fixed on the whole room, like a diorama. It never follows, turns with, or zooms to the character. The one exception is an upright phone (owner's request, 2026-12-26): there the room fills the screen, closer in, and the camera slides along with the character. It stays level, never turns, moves only while they walk or sit down, and rests when they do. Under still mode and reduced motion it cuts with them.
 - Walking speed is calm, about 1 m per second, with a soft start and stop. Turns take at least 0.3 seconds. No running, jumping, sprint key, or sudden turns.
 - The character walks only on the floor area in the back part of the room, never through furniture or walls, and always stays at least 1.5 m from the camera.
 - Movement keys work only while the room has focus and no card text field is in use. They never scroll the page or move the camera.
@@ -114,7 +114,7 @@ Before finishing any change that touches the camera, animation, or transitions, 
 - [ ] Scroll the page. The camera does not move.
 - [ ] Click two objects in a row. Transitions are smooth and short, with no overshoot.
 - [ ] Turn on still mode. Idle, hover, walking, and camera motion stop.
-- [ ] Walk the character around with the keys and with clicks. The camera stays fixed, the page does not scroll, and the character never passes through furniture or comes closer than 1.5 m to the camera.
+- [ ] Walk the character around with the keys and with clicks. The camera stays fixed (on an upright phone it slides along, level and never turning), the page does not scroll, and the character never passes through furniture or comes closer than 1.5 m to the camera.
 - [ ] Turn on reduced motion in the system settings. Motion becomes fades or cuts.
 - [ ] Use the site for two minutes with several clicks. No dizziness or eye strain.
 - [ ] Check frame rate in DevTools with 4x CPU throttling. It stays above 30 fps.
@@ -197,6 +197,23 @@ Before finishing any change that touches the scene, models, textures, or the ren
 - [ ] Loads in a glTF viewer with no errors
 - [ ] Lazy-loaded if not needed on first view
 - [ ] Phone version exists when required
+
+## Security rules (check on every change)
+
+### Code
+- This site has no server, accounts, or forms. Ask me before adding any of them.
+- Everything in `src/` and `public/` is public once deployed. Never put keys, passwords, private notes, or personal details there.
+- No `dangerouslySetInnerHTML`, `innerHTML`, or `eval`. Text from `src/data/*.json` is shown as text.
+- Links in `src/data/*.json` start with `https://`. Links that open a new tab have `rel="noreferrer"`.
+- Load scripts, fonts, models, and decoders from this site, not from other servers.
+- Browser storage is only for choices such as night, still mode, and the outfit.
+
+### Packages
+- Ask me before adding a package (see Workflow). Check its exact name, who maintains it, its last release, its weekly downloads, and whether it runs a script when installed.
+- Commit `package-lock.json`, and install with `npm ci` when nothing should change.
+- After any package change, and at least once a month, run `npm audit`, `npm audit signatures`, and `npm outdated`.
+- Fix a high or critical problem in a package that visitors download before the next deploy. Never run `npm audit fix --force`: it can install breaking versions.
+- Update `three` and `@types/three` together, then check the room, the character, and the frame rate.
 
 ## Done means
 - Desktop about 60 fps, mid-range phone 30 fps or more.

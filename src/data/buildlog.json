@@ -1,4 +1,7 @@
 [
-  { "id": "log-2", "date": "Placeholder date", "title": "Placeholder log entry two", "text": "Placeholder text. What changed, what broke, and what you learned." },
-  { "id": "log-1", "date": "Placeholder date", "title": "Placeholder log entry one", "text": "Placeholder text. How the room was started and why." }
+  { "id": "floor", "date": "20 Dec 2026", "title": "The floor", "text": "4 m wide. Desk in the middle, bed under the window, wardrobe on the left. Leave a path to walk!", "sketch": "floor" },
+  { "id": "character", "date": "21 Dec 2026", "title": "Me, sort of", "text": "Big head, so the face still reads from across the room.", "sketch": "character" },
+  { "id": "guitar", "date": "26 Dec 2026", "title": "The guitar", "text": "The first one was too small. Drew it again as an OM.", "sketch": "guitar" },
+  { "id": "hands", "date": "26 Dec 2026", "title": "Strumming", "text": "Looked wrong until the elbow bent like a real one.", "sketch": "hands" },
+  { "id": "laptop", "date": "26 Dec 2026", "title": "The laptop", "text": "Silver, no logo. There is a game with sleeping cats in it.", "sketch": "laptop" }
 ]

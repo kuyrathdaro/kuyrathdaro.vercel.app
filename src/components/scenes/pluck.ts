@@ -4,6 +4,8 @@ const SECONDS = 1.8
 const VOLUME = 0.22
 /** A string played again stops what it was sounding, over this many seconds, so it never clicks. */
 const DAMP_SECONDS = 0.03
+/** The chord before rings on under a new one, and fades away over this many seconds. */
+const BLEND_SECONDS = 0.6
 
 /** Between two strings of one strum. */
 const RAKE_SECONDS = { down: 0.022, up: 0.014 }
@@ -34,7 +36,13 @@ let context: AudioContext | null = null
 /** Every string goes through this, so six loud ones together do not crackle. */
 let output: AudioNode | null = null
 const sounds = new Map<number, AudioBuffer>()
-const ringing: ({ source: AudioBufferSourceNode; volume: GainNode } | undefined)[] = []
+type Voice = { source: AudioBufferSourceNode; volume: GainNode }
+/** What each string sounds, low to high. */
+let ringing: (Voice | undefined)[] = []
+/** The chord before, on its way out. */
+let leaving: (Voice | undefined)[] = []
+/** A new chord is held, but not strummed yet. */
+let changed = false
 let held: Frets = [0, 0, 0, 0, 0, 0]
 /** The strums of this bar still to come, and the start of the next one. */
 let coming: ReturnType<typeof setTimeout>[] = []
@@ -77,12 +85,18 @@ export function holdChord(frets: Frets) {
   for (const listener of listeners) listener.onChord(frets)
 }
 
-function damp(string: number, start: number, seconds: number) {
-  const before = ringing[string]
-  if (!before) return
-  before.volume.gain.setTargetAtTime(0, start, seconds / 3)
-  before.source.stop(start + seconds * 2)
-  ringing[string] = undefined
+function damp(voice: Voice | undefined, start: number, seconds: number) {
+  if (!voice) return
+  voice.volume.gain.setTargetAtTime(0, start, seconds / 3)
+  voice.source.stop(start + seconds * 2)
+}
+
+/** Lets the chord before fade out under the new one. Only one at a time, so fast changes stay clear. */
+function blend(audio: AudioContext) {
+  for (const voice of leaving) damp(voice, audio.currentTime, DAMP_SECONDS)
+  for (const voice of ringing) damp(voice, audio.currentTime, BLEND_SECONDS)
+  leaving = ringing
+  ringing = []
 }
 
 function sound(string: number, delay: number, loudness: number) {
@@ -96,7 +110,7 @@ function sound(string: number, delay: number, loudness: number) {
     sounds.set(frequency, buffer)
   }
   const start = context.currentTime + delay
-  damp(string, start, DAMP_SECONDS)
+  damp(ringing[string], start, DAMP_SECONDS)
   const source = context.createBufferSource()
   const volume = context.createGain()
   volume.gain.value = VOLUME * loudness
@@ -109,6 +123,8 @@ function sound(string: number, delay: number, loudness: number) {
 }
 
 function strum(way: Way, volume: number) {
+  if (changed && context) blend(context)
+  changed = false
   const played = held.flatMap((fret, string) => (fret === null ? [] : [string]))
   const strings = way === 'down' ? played : played.reverse().slice(0, UP_STRINGS)
   strings.forEach((string, i) => sound(string, i * RAKE_SECONDS[way], volume))
@@ -143,11 +159,7 @@ export function playChord(frets: Frets) {
   }
   void context.resume()
   holdChord(frets)
-  // A string the new chord leaves out must not keep ringing from the old one.
-  const now = context.currentTime + LEAD_MS / 1000
-  frets.forEach((fret, string) => {
-    if (fret === null) damp(string, now, DAMP_SECONDS)
-  })
+  changed = true
   strumming = true
   playBar(performance.now() + LEAD_MS)
 }
@@ -162,5 +174,7 @@ export function rest() {
 export function quiet() {
   cancel()
   if (!context) return
-  for (let string = 0; string < TUNING.length; string += 1) damp(string, context.currentTime, 0.25)
+  for (const voice of [...leaving, ...ringing]) damp(voice, context.currentTime, 0.25)
+  leaving = []
+  ringing = []
 }

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { findPath, isFree, nearestFree, roomAhead, type Point } from './walkArea'
+import { clearLine, findPath, isFree, nearestFree, roomAhead, type Point } from './walkArea'
 
 /** Calm walking pace, in meters per second. */
 const SPEED = 1
@@ -26,6 +26,63 @@ const PROBE = 0.05
 export type Direction = { x: number; z: number }
 
 /**
+ * A use spot closer than this is reached with small steps to the side, forward, or back, while
+ * turning only as far as needed, when walking there would mean turning away from the object and
+ * back again: more than EXTRA_TURN beyond what is needed.
+ */
+const NEARBY = 1.1
+const EXTRA_TURN = MathUtils.degToRad(60)
+/** A longer walk ends the same way, from this far, when the object is not straight ahead. */
+const LAST_BIT = 0.6
+const STRAIGHT_AHEAD = MathUtils.degToRad(40)
+/** The longest of those small steps, in meters, and how fast they go on average. */
+const SMALL_STEP = 0.25
+const SMALL_SPEED = 0.5
+/** Average turning speed on the way, in radians per second. At its fastest it is 1.5 times this. */
+const SMALL_TURN = 2.6
+const SMALL_SECONDS = 0.35
+
+type Sidestep = {
+  points: Point[]
+  facing: number
+  /** Set when it starts, once the character has stopped walking. */
+  from?: Point & { heading: number }
+  seconds: number
+  time: number
+}
+
+const lengthOf = (points: Point[]) =>
+  points.reduce((sum, p, i) => (i ? sum + Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) : 0), 0)
+
+/** The turn from one heading to another, the short way round. */
+const turnFrom = (from: number, to: number) => MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI
+
+/** How much a walk along these points turns the body beyond what the end needs, in radians. */
+function extraTurn(points: Point[], heading: number, facing: number) {
+  let total = 0
+  let now = heading
+  for (let i = 1; i < points.length; i += 1) {
+    const next = Math.atan2(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z)
+    total += Math.abs(turnFrom(now, next))
+    now = next
+  }
+  return total + Math.abs(turnFrom(now, facing)) - Math.abs(turnFrom(heading, facing))
+}
+
+/** Where the legs are in a small step, in the character's own frame. */
+export type SmallStep = {
+  /** The way they go, in meters per step: to their left, and ahead. */
+  left: number
+  ahead: number
+  /** 0 with the feet together, 1 with them apart. */
+  apart: number
+  /** The leg that goes first (1 is the left one), and how far each one is off the floor. */
+  lead: 1 | -1
+  liftLead: number
+  liftOther: number
+}
+
+/**
  * Where the character is and where they are going. Plain mutable state, read every frame by the
  * character, so walking never re-renders React.
  */
@@ -44,6 +101,10 @@ export class Walker {
   /** Heading to turn to on arrival, if any. */
   arriveFacing: number | null = null
   keys: Direction = { x: 0, z: 0 }
+  /** The small steps to a spot nearby, if any, and the legs during them. */
+  private sidestep: Sidestep | null = null
+  smallStep: SmallStep | null = null
+  private smallPart = 0
 
   constructor(start: Point, heading: number) {
     this.x = start.x
@@ -53,17 +114,20 @@ export class Walker {
 
   /** Standing on one spot: not walking and not about to (turning in place still counts). */
   get standing() {
-    return this.speed < 1e-3 && this.path.length === 0 && this.keys.x === 0 && this.keys.z === 0
+    return this.speed < 1e-3 && !this.sidestep && this.path.length === 0 && this.keys.x === 0 && this.keys.z === 0
   }
 
   get moving() {
     const turning = this.arriveFacing !== null && this.path.length === 0
-    return this.speed > 1e-3 || this.path.length > 0 || this.keys.x !== 0 || this.keys.z !== 0 || turning
+    const walking = this.speed > 1e-3 || this.path.length > 0 || this.sidestep !== null
+    return walking || this.keys.x !== 0 || this.keys.z !== 0 || turning
   }
 
   stop() {
     this.path = []
     this.arriveFacing = null
+    this.sidestep = null
+    this.smallStep = null
   }
 
   /** The movement keys held now, as a direction (each part -1, 0, or 1). */
@@ -83,6 +147,12 @@ export class Walker {
   walkTo(target: Point, arriveFacing: number | null = null) {
     const goal = nearestFree(target)
     const path = findPath({ x: this.x, z: this.z }, goal)
+    this.stop()
+    const near = arriveFacing !== null && path.length > 0 && lengthOf([this, ...path]) < NEARBY
+    if (near && extraTurn([this, ...path], this.heading, arriveFacing) > EXTRA_TURN) {
+      this.sidestep = { points: path, facing: arriveFacing, seconds: 0, time: 0 }
+      return true
+    }
     this.path = path
     this.arriveFacing = path.length ? arriveFacing : null
     return path.length > 0
@@ -102,7 +172,7 @@ export class Walker {
     return true
   }
 
-  /** Puts the character somewhere at once, unseen (behind the curtain of a scene change). */
+  /** Puts the character somewhere at once, unseen (under the dissolve of a scene change). */
   place({ x, z }: Point, heading: number) {
     this.stop()
     this.x = x
@@ -134,10 +204,61 @@ export class Walker {
     }
   }
 
+  /** One frame of the small steps to a spot nearby. */
+  private stepAside(dt: number, step: Sidestep) {
+    const from = (step.from ??= { x: this.x, z: this.z, heading: this.heading })
+    const points = [from, ...step.points]
+    const length = lengthOf(points)
+    const turn = turnFrom(from.heading, step.facing)
+    step.seconds ||= Math.max(SMALL_SECONDS, length / SMALL_SPEED, Math.abs(turn) / SMALL_TURN)
+    step.time += dt
+    const done = MathUtils.smoothstep(step.time / step.seconds, 0, 1)
+    // The point this far along the way, and which way it goes there.
+    let at = 1
+    let gone = length * done
+    while (at < points.length - 1 && gone > lengthOf(points.slice(at - 1, at + 1))) {
+      gone -= lengthOf(points.slice(at - 1, at + 1))
+      at += 1
+    }
+    const [a, b] = [points[at - 1], points[at]]
+    const stretch = lengthOf([a, b]) || 1
+    const way = { x: (b.x - a.x) / stretch, z: (b.z - a.z) / stretch }
+    this.x = a.x + way.x * gone
+    this.z = a.z + way.z * gone
+    this.heading = from.heading + turn * done
+    if (done >= 1) {
+      this.stop()
+      return
+    }
+
+    const steps = Math.max(1, Math.ceil(length / SMALL_STEP))
+    const part = (done * steps) % 1
+    const [sin, cos] = [Math.sin(this.heading), Math.cos(this.heading)]
+    const left = ((way.x * cos - way.z * sin) * length) / steps
+    const ahead = ((way.x * sin + way.z * cos) * length) / steps
+    // The leg on the side they go to leads. Straight ahead or back, the legs take turns.
+    const even = Math.floor(done * steps) % 2 === 0
+    const fresh = !this.smallStep || part < this.smallPart
+    const lead = !fresh && this.smallStep ? this.smallStep.lead : Math.abs(left) > 0.3 * Math.abs(ahead) ? (left > 0 ? 1 : -1) : even ? 1 : -1
+    this.smallPart = part
+    this.smallStep = {
+      left,
+      ahead,
+      apart: Math.sin(part * Math.PI) ** 2,
+      lead,
+      liftLead: part < 0.5 ? Math.sin(part * 2 * Math.PI) : 0,
+      liftOther: part > 0.5 ? -Math.sin(part * 2 * Math.PI) : 0,
+    }
+  }
+
   /** Advances one frame of smooth walking. Returns true while more frames are needed. */
   update(dt: number) {
     const held = this.keys.x !== 0 || this.keys.z !== 0
     if (held) this.stop()
+    if (this.sidestep && this.speed < 1e-3) {
+      this.stepAside(dt, this.sidestep)
+      return this.moving
+    }
 
     let want: Direction | null = null
     /** Furniture is in the way of the keys: face it, but stay put. */
@@ -152,6 +273,8 @@ export class Walker {
       while (this.path.length && Math.hypot(this.path[0].x - this.x, this.path[0].z - this.z) < ARRIVED) {
         this.path.shift()
       }
+      // Cut the corner as soon as the way past it is clear, instead of swinging round the point.
+      while (this.path.length > 1 && clearLine(this, this.path[1])) this.path.shift()
       if (this.path.length) {
         const next = this.path[0]
         const dx = next.x - this.x
@@ -163,6 +286,15 @@ export class Walker {
             sum + Math.hypot(point.x - (i ? this.path[i - 1].x : this.x), point.z - (i ? this.path[i - 1].z : this.z)),
           0,
         )
+        const facing = this.arriveFacing
+        if (facing !== null && this.path.length === 1 && remaining < LAST_BIT) {
+          if (Math.abs(turnFrom(Math.atan2(want.x, want.z), facing)) > STRAIGHT_AHEAD) {
+            const points = this.path
+            this.stop()
+            this.sidestep = { points, facing, seconds: 0, time: 0 }
+            want = null
+          }
+        }
       }
     }
 
@@ -171,7 +303,7 @@ export class Walker {
     const goalHeading = toward ? Math.atan2(toward.x, toward.z) : this.speed < 1e-3 ? this.arriveFacing : null
     let turnLeft = 0
     if (goalHeading !== null) {
-      turnLeft = MathUtils.euclideanModulo(goalHeading - this.heading + Math.PI, Math.PI * 2) - Math.PI
+      turnLeft = turnFrom(this.heading, goalHeading)
       const turn = MathUtils.clamp(turnLeft, -TURN_RATE * dt, TURN_RATE * dt)
       this.heading += turn
       turnLeft -= turn

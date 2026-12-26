@@ -7,7 +7,7 @@ export function BookList({ pickedId }: { pickedId: string | null }) {
 
   return (
     <ul className="books">
-      {[...picked, ...rest].map(({ id, title, author, reason, link, spine }) => (
+      {[...picked, ...rest].map(({ id, title, author, about, link, spine }) => (
         <li
           key={id}
           aria-current={id === pickedId || undefined}
@@ -15,9 +15,9 @@ export function BookList({ pickedId }: { pickedId: string | null }) {
         >
           <h3>{title}</h3>
           <p className="kind">{author}</p>
-          <p>{reason}</p>
+          <p>{about}</p>
           <a href={link} target="_blank" rel="noreferrer">
-            More about {title}
+            See {title} on Amazon
           </a>
         </li>
       ))}

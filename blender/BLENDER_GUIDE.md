@@ -49,11 +49,13 @@ Phone LOD versions are named with a `_lod1` suffix. These numbers are starting p
 - Room is a closed box: four walls, a floor, a ceiling, and one window.
 - Desk is the focal point, facing the camera, slightly left of center to leave room for the guitar.
 - Gaming chair centered in front of the laptop, square to the desk. Its back stops at about 1 m, so the laptop screen stays in view.
+- Laptop: a slim silver one with no logo (`make_laptop()`). Its screen shows the desktop of `src/components/scenes/LaptopScreen.tsx` in flat shapes: change the `os_*` colors and shapes when that wallpaper or dock changes. Keep the glass at 0.34 x 0.22 m, because the page is laid exactly over it. 596 triangles, 160 on the phone version.
 - Bed along the right wall, low and simple, with the headboard against the back wall under the window.
 - Wardrobe against the left wall (X -2.0 to -1.49, Y -0.32 to 0.52), doors facing into the room, with a handle on each door. The handles stand out far enough for the character's fingers; keep them in step with `BAR` in `src/scene/openWardrobe.ts`.
-- Guitar on a stand out on the floor between the chair and the bed (0.62, 0.60). The character takes it from behind, facing the camera, so leave standing room behind it, on its left.
+- Guitar on a stand against the back wall, halfway between the desk and the bed (0.70, 1.48). It must not block the way to the bed. The character takes it from the front, so leave standing room there.
 - Keep a clear walking path, about 0.5 m wide, from the character to the guitar, chair, wardrobe, and bed. The character passes in front of the chair and stays behind y = 0.
 - Tall bookshelf against the left wall, beside the wardrobe (Y 0.86 to 1.44, 1.85 m high), facing into the room, with books as instanced boxes on the third and fourth boards. `build_room.py` still models both at their old spots and `place()` moves them, so change `SHELF_AT` and `WARDROBE_AT`.
+- After a change to the room, take new pictures for `public/room_fallback.webp` and `room_fallback_night.webp` (1181 x 1000), which show when the 3D cannot load.
 - `sleep_cover` is the blanket raised over a lying body. The site hides it until the character sleeps.
 - Picture frame on the back wall above the desk (center -0.38, 1.79, 1.56; 0.66 x 0.48 m), with a placeholder painting built from simple shapes.
 - Anything the visitor can click must be inside the fixed camera view. The foot of the bed and the front half of the room are not.
@@ -96,7 +98,7 @@ Clip rules:
 
 Objects the character uses:
 - They stay in `room.glb` as separate meshes, each with its origin where it is held or turns: `guitar_body`, `wardrobe_door_left`, `wardrobe_door_right`. The guitar stand and `chair_base` stay in place; the site swivels `chair_seat` on it.
-- The site attaches the guitar to the hand bone while it is held, so it is never modeled twice.
+- The site moves the one guitar mesh into the playing pose, so it is never modeled twice.
 - Moving objects must not leave a shadow behind. `bake_pass()` bakes the room and the stand with the guitar hidden, then the guitar on its own into the same atlas. Give the guitar a soft shadow of its own on the site.
 - The wardrobe has a finished inside (`make_wardrobe_inside` in `build_room.py`): back panel, shelf with folded clothes, rail with the outfits hanging side-on, and shoes. Plain boxes without bevels, to stay within the wardrobe budget. The phone version drops the hangers and shoes and keeps one folded piece per stack.
 - If the chair moves (`CHAIR` in `build_room.py`), change `SEAT` and `CHAIR_SPOT` in `src/scene/views.ts` too.
@@ -146,17 +148,18 @@ Objects the character uses:
 
 `show_export("casual", lod=False)` shows one outfit of the export meshes for checking.
 
-Results (2026-12-21):
+Results (2026-12-26, with the second version of the hands):
 
 | File | Size | Budget | Body + largest outfit (triangles) |
 |---|---|---|---|
-| `character.glb` | 496 KB | under 2 MB | 12,236 + 8,368 (hoodie, the largest) = about 20,600 |
-| `character_lod1.glb` | 247 KB | under 1 MB | 4,648 + 3,178 (hoodie) = about 7,800 |
+| `character.glb` | 520 KB | under 2 MB | 13,216 + 8,104 (hoodie, the largest) = about 21,300 |
+| `character_lod1.glb` | 257 KB | under 1 MB | 5,022 + 3,178 (hoodie) = about 8,200 (slightly over the 8,000 target) |
 
 - Previews of the exported, baked look: `blender/previews/outfits_export.png` and `outfits_export_lod1.png`.
 - The site shows `outfit_work` and hides the other outfits on load (`src/scene/Character.tsx`). Outfits are switched in the site's dressing room menu (see PLAN.md, Wardrobe).
 - New hands, ears, and nose are built by `build_character_fix.py` (see PLAN.md, "Character look"): simple shapes fused by a voxel remesh, smoothed, and decimated, so fingers and ear rims grow out of their base with no seam. `show_fix(True)` shows them in place of the old parts, in the rest pose. `apply_fix(rig_fn)` swaps them into `character_head` and `character_hands` (the old meshes are kept as `*_before_fix`, the old inner ears move to `character_old_parts`); then run the export steps. Applied on 2026-12-21. Old problem, for reference: the hands are a square palm with tube fingers stuck on, the ears are plain rings, and the nose is a long flat wedge. Check renders: `blender/previews/character_check_*.png`.
-- Known issue: the white tee (casual) shows a faint V outline. It comes from reusing the blazer's V-shaped front. Removing it fully needs a new tee torso mesh.
+- Hands, second version (2026-12-26): run `apply_hands()` from `build_character_fix.py` after `apply_fix()` and `build_outfits.py`, then the export steps. It also slims the bare forearms once. The index finger and `fingers_01` must curl by about the same angle, because the end of the index follows `fingers_02`.
+- White tops (2026-12-26): the tee and the hoodie have no parts of the suit's shirt front or turtleneck, because those baked dark lines (a V and a square bib). Each has its own round neck (`round_neck`), and the tee has its own sleeve edges (`sleeve_hem`). New parts must be attached with `rig_part`, or they stay still while the character moves. `LIGHT_FLOOR` (0.93) keeps folds in white cloth light.
 - The working copy `character_outfits_wip.blend` is now the real source. Once the result is approved in the site, replace `character.blend` with it.
 
 ## What is in character.blend
@@ -186,11 +189,11 @@ Only the `character_export` collection (or `character_export_lod1` for the phone
 - Export the wardrobe with the room (`room.glb`), not as a separate file.
 
 ## Props
-- **Guitar:** a realistic acoustic, built by `make_guitar` in `build_room.py` with real proportions: frets at their true spacing, neck joining the body at the 14th fret. It is drawn full size (about 1 m long, 0.645 m string length), then scaled by `GUITAR_SIZE` (0.85) to a 3/4 guitar, so it fits the character's arms. Change `SIZE` in `src/scene/playGuitar.ts` with it. No brand names or logos.
-  - Triangles, with the stand: 3,983 on desktop and 1,478 on the phone version. That is right at the budget, so remove something before adding detail.
-  - The wood grain, sunburst, and pickguard are procedural materials (`grain`) baked into the shared atlas. The sunburst uses an "edge" attribute (distance to the rim), removed after the bake.
+- **Guitar:** a realistic acoustic, built by `make_guitar` in `build_room.py` with real proportions: frets at their true spacing, neck joining the body at the 14th fret. It has the size and shape of an OM since 2026-12-26 (about 1 m long, 0.645 m string length, body 0.381 m wide and 0.10 m deep). `GUITAR_SIZE` (1.0) scales the whole guitar; change `SIZE` in `src/scene/playGuitar.ts` with it. No brand names or logos.
+  - Triangles, with the stand: 3,919 on desktop and 1,414 on the phone version. That is right at the budget, so remove something before adding detail.
+  - The wood grain and pickguard are procedural materials (`grain`) baked into the shared atlas. The top is plain spruce now. `grain` can still make a sunburst (`burst`), which uses an "edge" attribute (distance to the rim), removed after the bake.
   - Strings, frets, and the cream edging are thinner than a pixel. `pad_thin_parts()` gives each of their faces a small patch of its own in the atlas, and `widen_slivers()` makes sure the bake hits it. Without this they bake black or smeared.
-  - The playing pose is made on the site (`src/scene/playGuitar.ts`), not in Blender. Still: `blender/previews/guitar_play.jpg`.
+  - The playing pose is made on the site (`src/scene/playGuitar.ts`), not in Blender. Still: `blender/previews/guitar_om_play.png`.
 - **Bookshelf:** a tall floor shelf with plain boards, storage boxes, and a small plant, all baked. Books are separate instanced boxes with spine colors, drawn by the site. Use shared spine textures, not cover art.
 - **Picture frame:** `picture_frame` in `room.glb`, part of the shared atlas. The painting is a placeholder made from simple shapes; swap it only for art the owner confirms.
 - Thin bevels: a face that unwraps thinner than about a pixel bakes black. `unwrap()` widens such slivers on the wardrobe doors; the phone atlas is so small that `widen_slivers()` does this for every object there (not on desktop, where it blurs the rest). The build prints how many faces baked black; most of those are hidden undersides. On the character, `bake_all()` bakes a second flat-color pass on a magenta background, fills every texel no face baked from its neighbors, and keeps each texel at least 45% of its flat color (`SHADOW_FLOOR`). Overlapping parts (a panel laid over cloth, a nose pushed into the face) bake a dark crease: fuse them with a boolean or leave one out.

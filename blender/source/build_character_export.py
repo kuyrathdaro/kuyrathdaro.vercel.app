@@ -345,12 +345,13 @@ def _set_bake_target(obs, img):
         nodes.active = node
 
 
-def bake_one(name, img, clear=False, passes=("DIRECT", "INDIRECT", "COLOR")):
+def bake_one(name, img, clear=False, passes=("DIRECT", "INDIRECT", "COLOR"), alone=False):
     """Bake soft preview lighting and color for one export mesh, with only the base body and that
-    mesh's outfit visible, so outfits sharing the same space do not shadow each other."""
+    mesh's outfit visible, so outfits sharing the same space do not shadow each other.
+    `alone` hides everything but the mesh itself."""
     sc = bpy.context.scene
     export = bpy.data.collections[EXPORT_COL].objects
-    showing = {"character_body", name if name != "character_body" else "outfit_work"}
+    showing = {name} if alone else {"character_body", name if name != "character_body" else "outfit_work"}
     for ob in export:
         ob.hide_render = ob.name not in showing
         ob.hide_set(ob.name not in showing)
@@ -397,9 +398,55 @@ def _fill_unbaked(pixels, known, steps=400):
     return pixels
 
 
+def _wrist_texels(name):
+    """Texels of the hands (character_body) or of the bare lower arms (outfit_casual)."""
+    import numpy as np
+
+    me = bpy.data.objects[name].data
+    uv = me.uv_layers["uv_atlas"].data
+    mask = np.zeros((ATLAS_SIZE, ATLAS_SIZE), dtype=bool)
+    me.calc_loop_triangles()
+    for t in me.loop_triangles:
+        p = me.polygons[t.polygon_index]
+        mat = me.materials[p.material_index]
+        if not mat or mat.name != "mat_skin" or abs(p.center.x) < 0.26 or p.center.z > 0.90:
+            continue
+        a, b, c = (np.array(uv[i].uv) * ATLAS_SIZE for i in t.loops)
+        low = np.maximum(np.floor(np.min((a, b, c), axis=0)).astype(int) - 2, 0)
+        high = np.minimum(np.ceil(np.max((a, b, c), axis=0)).astype(int) + 2, ATLAS_SIZE)
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(area) < 1e-6:
+            continue
+        y, x = np.mgrid[low[1]:high[1], low[0]:high[0]] + 0.5
+        inside = np.ones(x.shape, dtype=bool)
+        for q, w in ((a, b), (b, c), (c, a)):
+            side = ((w[0] - q[0]) * (y - q[1]) - (w[1] - q[1]) * (x - q[0])) * np.sign(area)
+            inside &= side / max(np.hypot(*(w - q)), 1e-6) > -1.5  # 1.5 texels over the edge
+        mask[low[1]:high[1], low[0]:high[0]] |= inside
+    return mask
+
+
+def _bare_wrists(lit):
+    """The jacket sleeve shaded the wrist brown, which showed with bare arms. So the hands, and the
+    lower arms of the casual outfit, take their light from a bake with nothing else around them."""
+    import numpy as np
+
+    for name in ("character_body", "outfit_casual"):
+        old = bpy.data.images.get("character_atlas_bare")
+        if old:
+            bpy.data.images.remove(old)
+        bare = bpy.data.images.new("character_atlas_bare", ATLAS_SIZE, ATLAS_SIZE, alpha=False)
+        bake_one(name, bare, clear=True, alone=True)
+        pixels = np.empty(ATLAS_SIZE * ATLAS_SIZE * 4, dtype=np.float32)
+        bare.pixels.foreach_get(pixels)
+        mask = _wrist_texels(name)
+        lit[mask] = pixels.reshape(lit.shape)[mask]
+        bpy.data.images.remove(bare)
+
+
 SHADOW_FLOOR = 0.45  # no texel bakes darker than 45% of its flat color
 SKIN_FLOOR = 0.8  # skin keeps at least 80%
-LIGHT_FLOOR = 0.85  # white cloth too: dark folds on the hoodie and tee look like dirt
+LIGHT_FLOOR = 0.93  # white cloth too: dark folds on the hoodie and tee look like dirt
 
 
 def _skin_texel_color(base):
@@ -447,6 +494,8 @@ def bake_all(floor=SHADOW_FLOOR):
     flat.pixels.foreach_get(base)
     lit = lit.reshape(1024, 1024, 4)
     base = base.reshape(1024, 1024, 4)
+    _bare_wrists(lit)
+    _set_bake_target([o for o in bpy.data.collections[EXPORT_COL].objects], img)
     # No material is magenta; texels at island edges come out part-magenta, so any
     # purple tint counts as not baked.
     known = np.minimum(base[..., 0], base[..., 2]) - base[..., 1] < 0.06

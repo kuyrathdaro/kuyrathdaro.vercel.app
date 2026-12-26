@@ -49,7 +49,7 @@ export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {
   useSwing(scene, { name: 'wardrobe_door_left', degrees: -door, ...doors })
   useSwing(scene, { name: 'wardrobe_door_right', degrees: door, ...doors })
 
-  const shadow = useMemo(() => makeContactShadow(0.26), [])
+  const shadow = useMemo(() => makeContactShadow(0.3), [])
   const shadowMaterial = useMemo(() => makeShadowMaterial(), [])
   useEffect(() => () => shadow.dispose(), [shadow])
   useEffect(() => () => shadowMaterial.dispose(), [shadowMaterial])
@@ -57,7 +57,7 @@ export function Room({ url, hovered, wardrobeOpen, asleep, instant }: Props) {
   return (
     <>
       <primitive object={scene} />
-      {/* The guitar can be lifted, so its shadow is not baked. useActing fades it with the lift. */}
+      {/* The guitar can be lifted, so its shadow is not baked. useActing hides it while they play. */}
       <mesh
         name="guitar_shadow"
         geometry={shadow}

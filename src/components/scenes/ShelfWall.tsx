@@ -1,66 +1,75 @@
-import { useState } from 'react'
-import books from '../../data/books.json'
-import currently from '../../data/currently.json'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BookCover } from './BookCover'
+import { BOOKS } from './books'
+import { OpenBook } from './OpenBook'
 
-type Book = {
-  id: string
-  title: string
-  author: string
-  reason: string
-  link: string
-  spine: string
-  /** Path of a cover image in public/, such as "/books/my-book.webp". Null shows a plain cover. */
-  cover: string | null
+/** The way the arrow keys go along the shelf. Up and down go to the book above or below. */
+const STEPS: Record<string, 'next' | 'previous' | 'above' | 'below'> = {
+  ArrowRight: 'next',
+  ArrowLeft: 'previous',
+  ArrowUp: 'above',
+  ArrowDown: 'below',
 }
 
-/** Dark lettering on light covers, light on dark ones. */
-function inkOn(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  return r * 0.3 + g * 0.59 + b * 0.11 > 150 ? '#1d2433' : '#f5f1e6'
-}
+/** The whole bookshelf, front on, like choosing an item in a game. A picked book comes off the shelf and opens. */
+export function ShelfWall({ instant }: { instant: boolean }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const shelf = useRef<HTMLUListElement>(null)
+  const last = useRef(0)
 
-/** The whole bookshelf, front on: every book shows its cover. Picking one tells about it. */
-export function ShelfWall() {
-  const [pickedId, setPickedId] = useState<string | null>(null)
-  const picked = (books as Book[]).find(({ id }) => id === pickedId)
+  const putBack = useCallback(() => setOpenIndex(null), [])
+
+  const buttons = () => [...(shelf.current?.querySelectorAll('button') ?? [])]
+
+  // The first book is chosen when the shelf opens, and the one put back is chosen again.
+  useEffect(() => {
+    if (openIndex === null) buttons()[last.current]?.focus({ preventScroll: last.current === 0 })
+    else last.current = openIndex
+  }, [openIndex])
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const step = STEPS[event.key]
+    const all = buttons()
+    const now = all.indexOf(event.target as HTMLButtonElement)
+    if (!step || now < 0) return
+    event.preventDefault()
+    const row = all.filter((button) => button.offsetTop === all[0].offsetTop).length
+    const to = now + { next: 1, previous: -1, above: -row, below: row }[step]
+    all[to]?.focus()
+  }
 
   return (
-    <div className="shelf-wall">
-      <ul className="shelf-notes">
-        {currently.map(({ label, text }) => (
-          <li key={label}>
-            <strong>{label}</strong> {text}
-          </li>
-        ))}
-      </ul>
-      <ul className="shelf-books">
-        {(books as Book[]).map(({ id, title, author, spine, cover }) => (
-          <li key={id}>
-            <button
-              type="button"
-              className="cover"
-              aria-pressed={id === pickedId}
-              aria-label={`${title}, ${author}`}
-              style={{ backgroundColor: spine, color: inkOn(spine) }}
-              onClick={() => setPickedId(id === pickedId ? null : id)}
-            >
-              {cover ? <img src={cover} alt="" loading="lazy" /> : <span>{title}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="shelf-about" aria-live="polite">
-        {picked && (
-          <>
-            <h3>{picked.title}</h3>
-            <p className="kind">{picked.author}</p>
-            <p>{picked.reason}</p>
-            <a href={picked.link} target="_blank" rel="noreferrer">
-              More about {picked.title}
-            </a>
-          </>
-        )}
+    <>
+      <div className="shelf-wall" inert={openIndex !== null}>
+        <header>
+          <h2>Pick a book</h2>
+          <p className="shelf-keys">
+            <kbd>← →</kbd> choose <kbd>Enter</kbd> open
+          </p>
+        </header>
+        <ul className="shelf-books" ref={shelf} onKeyDown={onKeyDown}>
+          {BOOKS.map((book, index) => (
+            <li key={book.id} data-out={index === openIndex}>
+              <button
+                type="button"
+                className="cover"
+                aria-label={`${book.title}, ${book.author}`}
+                onClick={() => setOpenIndex(index)}
+              >
+                <BookCover book={book} />
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+      {openIndex !== null && (
+        <OpenBook
+          key={BOOKS[openIndex].id}
+          book={BOOKS[openIndex]}
+          instant={instant}
+          onClose={putBack}
+        />
+      )}
+    </>
   )
 }

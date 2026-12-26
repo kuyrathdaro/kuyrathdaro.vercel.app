@@ -1,10 +1,9 @@
 import buildlog from '../data/buildlog.json'
-import currently from '../data/currently.json'
 import notes from '../data/notes.json'
+import site from '../data/site.json'
 import { WARDROBE_OUTFITS } from '../hooks/useOutfit'
 import type { ObjectId } from '../scene/views'
 import { BookList } from './BookList'
-import { Experiments } from './Experiments'
 
 type Props = {
   id: ObjectId
@@ -18,7 +17,13 @@ type Props = {
 export function SectionContent({ id, bookId, outfit, onPickOutfit }: Props) {
   switch (id) {
     case 'laptop':
-      return <Experiments />
+      return (
+        <p>
+          <a href={site.website.url} target="_blank" rel="noreferrer">
+            {site.website.name}
+          </a>
+        </p>
+      )
     case 'bookshelf':
       return <BookList pickedId={bookId} />
     case 'sketchbook':
@@ -32,17 +37,6 @@ export function SectionContent({ id, bookId, outfit, onPickOutfit }: Props) {
             </li>
           ))}
         </ul>
-      )
-    case 'currently':
-      return (
-        <dl className="currently">
-          {currently.map(({ label, text }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{text}</dd>
-            </div>
-          ))}
-        </dl>
       )
     case 'wardrobe':
       return (
@@ -68,16 +62,7 @@ export function SectionContent({ id, bookId, outfit, onPickOutfit }: Props) {
         </ul>
       )
     case 'lamp':
-      return (
-        <dl className="currently">
-          {notes.about.map(({ label, text }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{text}</dd>
-            </div>
-          ))}
-        </dl>
-      )
+      return null
     case 'bed':
     case 'guitar':
       return <p className="note">{notes[id]}</p>

@@ -1,5 +1,6 @@
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { BackSide, Box3, Vector3, type Ray } from 'three'
 import site from '../data/site.json'
 import type { FirstViewModels } from '../hooks/useRoomLoad'
 import { Books } from './Books'
@@ -8,8 +9,9 @@ import { Character } from './Character'
 import { headingToward } from './interact'
 import { NightFade } from './NightFade'
 import { Room } from './Room'
+import { useDissolve } from './useDissolve'
 import { useOnScreen } from './useOnScreen'
-import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, GUITAR_SPOT, isCut, OBJECTS, OVERVIEW, UNSEEN, WARDROBE_SPOT, type ObjectId, type SpotId, type ViewName } from './views'
+import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, GUITAR_SPOT, isCut, OBJECT_IDS, OBJECTS, OVERVIEW, PLAY_SPOT, SEAT, TAP_SPOTS, UNSEEN, WARDROBE_SPOT, type ObjectId, type RoomObject, type SpotId, type ViewName } from './views'
 import { Walker, type Direction } from './walker'
 
 type Props = {
@@ -36,8 +38,8 @@ type Props = {
 
 /** In the dressing room, a look at the open wardrobe before the character turns to the visitor. */
 const GLANCE_MS = 500
-/** Half of the fade that hides a cut. Matches .curtain in index.css. */
-const CURTAIN_MS = 400
+/** One scene dissolving into the next. Matches .dissolve in index.css. */
+const DISSOLVE_MS = 500
 
 /** Movement keys and the way they walk: x to the right, z toward the camera. */
 const KEYS: Record<string, Direction> = {
@@ -49,6 +51,23 @@ const KEYS: Record<string, Direction> = {
   KeyA: { x: -1, z: 0 },
   ArrowRight: { x: 1, z: 0 },
   KeyD: { x: 1, z: 0 },
+}
+
+/** The object under a tap, the nearest one first, or null. */
+function objectAt(ray: Ray): ObjectId | null {
+  const [box, middle, size, hit] = [new Box3(), new Vector3(), new Vector3(), new Vector3()]
+  let nearest = Infinity
+  let found: ObjectId | null = null
+  for (const id of OBJECT_IDS) {
+    const object: RoomObject = OBJECTS[id]
+    box.setFromCenterAndSize(middle.set(...object.position), size.set(...object.size))
+    if (!ray.intersectBox(box, hit)) continue
+    const distance = hit.distanceTo(ray.origin)
+    if (distance >= nearest) continue
+    nearest = distance
+    found = id
+  }
+  return found
 }
 
 /** Keys belong to a text field or an open menu while one has focus. */
@@ -133,9 +152,9 @@ export default function Scene({
     invalidateRef.current()
   }, [active, instant, walker])
 
-  // The guitar: the character walks to the stand, takes it, and turns round with it to play.
-  // Exit or walking away puts it back first.
-  const playing = active === 'guitar' && spot === 'guitar'
+  // The guitar: the character walks to the stand and takes the neck. Then the scene changes to them
+  // playing it (see below).
+  const taking = active === 'guitar' && spot === 'guitar'
   useEffect(() => {
     if (active !== 'guitar') return
     if (instant) walker.cutTo(GUITAR_SPOT, GUITAR_SPOT.facing)
@@ -144,23 +163,38 @@ export default function Scene({
   }, [active, instant, walker])
 
   // Every object has its own scene. The camera goes there once the character is in place: at the
-  // laptop when they sit, at the guitar when they hold it, at the wardrobe when they have
+  // laptop when they sit, at the guitar when they have taken it, at the wardrobe when they have
   // opened it, else at once.
   const [settled, setSettled] = useState<SpotId | null>(null)
   const [shown, setShown] = useState<ViewName>('overview')
   const [at, setAt] = useState<ViewName | null>('overview')
   const ready = active === 'laptop' || active === 'guitar' || active === 'wardrobe' ? settled === active : true
   const goal: ViewName = active && ready && 'view' in OBJECTS[active] ? active : 'overview'
-  // A move that would turn the camera is a cut behind a short fade to dark.
-  const curtain = goal !== shown && isCut(shown, goal) && !instant
+  // A move that would turn the camera is a cut, and the old picture dissolves into the new one.
+  const { cover, watch, hold, release } = useDissolve()
   useEffect(() => {
     if (goal === shown) return
-    const timer = setTimeout(() => setShown(goal), curtain ? CURTAIN_MS : 0)
+    const timer = setTimeout(() => {
+      if (isCut(shown, goal) && !instant) hold()
+      setShown(goal)
+    })
     return () => clearTimeout(timer)
-  }, [goal, shown, curtain])
+  }, [goal, shown, instant, hold])
+  useEffect(() => {
+    if (at === shown) release()
+  }, [at, shown, release])
   const asleep = shown === 'bed'
 
-  // The dressing room: behind the curtain the character steps beside the open wardrobe. Once the
+  // Playing: under the dissolve the character turns to the visitor with the guitar in their hands,
+  // and on the way out it goes back on its stand.
+  const playing = shown === 'guitar'
+  useEffect(() => {
+    if (!playing) return
+    walker.place(PLAY_SPOT, PLAY_SPOT.facing)
+    invalidateRef.current()
+  }, [playing, walker])
+
+  // The dressing room: under the dissolve the character steps beside the open wardrobe. Once the
   // view is clear they turn from it to the visitor. Leaving closes the doors.
   useEffect(() => {
     if (shown !== 'wardrobe') return
@@ -177,7 +211,7 @@ export default function Scene({
   const [posing, setPosing] = useState(false)
   useEffect(() => {
     if (!dressing) return
-    const pose = setTimeout(() => setPosing(true), instant ? 0 : CURTAIN_MS + GLANCE_MS)
+    const pose = setTimeout(() => setPosing(true), instant ? 0 : DISSOLVE_MS + GLANCE_MS)
     return () => {
       clearTimeout(pose)
       setPosing(false)
@@ -185,7 +219,7 @@ export default function Scene({
   }, [dressing, instant])
   const inScene = active !== null && shown === active && at === active ? active : null
   useEffect(() => onScene(inScene), [inScene, onScene])
-  const canWalk = !inScene && !curtain && !asleep && shown !== 'wardrobe'
+  const canWalk = !inScene && goal === shown && !asleep && shown !== 'wardrobe'
 
   // The key handler reads these, so it stays put (and keeps held keys) while they change.
   const latest = useRef({ use, reach, onWalk, instant })
@@ -248,14 +282,20 @@ export default function Scene({
     }
   }, [canWalk, walker])
 
-  // Touch: a tap on the floor walks there, around the furniture. A mouse click does nothing.
-  const onFloorTap = (event: ThreeEvent<MouseEvent>) => {
+  // Touch: a tap walks there, around the furniture, and a tap on an object walks up to it.
+  // A mouse click does nothing.
+  const onTap = (event: ThreeEvent<MouseEvent>) => {
     if (!canWalk || pointerType.current === 'mouse') return
     event.stopPropagation()
-    const target = { x: event.point.x, z: event.point.z }
+    const object = objectAt(event.ray)
+    const away = (spot: { x: number; z: number }) => Math.hypot(spot.x - walker.x, spot.z - walker.z)
+    const target = object
+      ? TAP_SPOTS[object].reduce((a, b) => (away(b) < away(a) ? b : a))
+      : { x: event.point.x, z: event.point.z }
+    const facing = object ? headingToward(object, target.x, target.z) : null
     onWalk()
-    if (instant) walker.cutTo(target)
-    else walker.walkTo(target)
+    if (instant) walker.cutTo(target, facing)
+    else walker.walkTo(target, facing)
     invalidateRef.current()
   }
 
@@ -280,7 +320,9 @@ export default function Scene({
           near: 0.05,
           far: 10,
         }}
-        onCreated={({ gl, invalidate }) => {
+        onCreated={(state) => {
+          const { gl, invalidate } = state
+          watch(state)
           // Only the sleeping character uses it, to stay under the blanket.
           gl.localClippingEnabled = true
           invalidateRef.current = invalidate
@@ -288,6 +330,7 @@ export default function Scene({
       >
         <CameraRig
           view={shown}
+          subject={seated ? SEAT : walker}
           instant={instant}
           held={held}
           onMovingChange={setMoving}
@@ -307,6 +350,7 @@ export default function Scene({
             onReach={setReach}
             onSpot={setSpot}
             seated={seated}
+            taking={taking}
             playing={playing}
             opening={opening}
             opened={doorsOpen}
@@ -315,22 +359,22 @@ export default function Scene({
             unseen={UNSEEN.includes(shown)}
           />
           <Books />
-          {/* Never drawn. The floor, for taps on a touch screen. */}
+          {/* Never drawn. The inside of the room (floor and walls), for taps on a touch screen. */}
           <mesh
             visible={false}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, 0, -0.6]}
+            position={[0, 1.4, 0]}
             onPointerDown={(event) => {
               pointerType.current = event.pointerType
             }}
-            onClick={onFloorTap}
+            onClick={onTap}
           >
-            <planeGeometry args={[4, 2.6]} />
+            <boxGeometry args={[4, 2.8, 3.54]} />
+            <meshBasicMaterial side={BackSide} />
           </mesh>
           <FirstFrame onDrawn={handleReady} />
         </Suspense>
       </Canvas>
-      <div className="curtain" data-closed={curtain} />
+      <canvas ref={cover} className="dissolve" aria-hidden="true" />
       {showPrompt &&
         (touch ? (
           <button type="button" className="use-prompt" onClick={() => use(reach)}>

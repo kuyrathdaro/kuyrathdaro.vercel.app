@@ -14,7 +14,8 @@ export function ObjectScene({ id, label, exitLabel = 'Exit', onExit, children }:
   const scene = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    scene.current?.focus({ preventScroll: true })
+    // Unless what is inside has already chosen where the keys go.
+    if (!scene.current?.contains(document.activeElement)) scene.current?.focus({ preventScroll: true })
   }, [])
 
   return (

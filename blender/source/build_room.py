@@ -39,7 +39,7 @@ SHELF_BOARDS = (0.06, 0.42, 0.78, 1.14, 1.50)  # board bottoms; books stand on t
 # Picture frame on the back wall above the desk, where the wall shelf used to be.
 FRAME = Vector((DESK_X, ROOM_Y - 0.012, 1.56))  # center
 FRAME_W, FRAME_H = 0.66, 0.48
-GUITAR = Vector((0.62, 0.60, 0.0))  # out on the floor, so the character can take it from behind
+GUITAR = Vector((0.70, 1.48, 0.0))  # at the wall, halfway between the desk and the bed
 CHAIR = Vector((DESK_X, 0.86, 0.0))  # centered on the laptop and square to the desk
 WARDROBE = Vector((-1.52, 1.52, 0.0))  # floor center
 # The shelf and the wardrobe are modeled at the spots above, then moved. Both stand side by side
@@ -80,6 +80,21 @@ PALETTE = {
     "teal": "#2e5a63",
     "tan": "#c79a68",
     "leaf": "#6f9a6a",
+    # The laptop. The screen colors are those of the desktop in src/index.css.
+    "silver": "#a6aab0",
+    "trackpad": "#989da4",
+    "key_well": "#34373d",
+    "keys": "#15171b",
+    "glass": "#0b0c0e",
+    "os_bar": "#e9f0f2",
+    "os_sky": "#a9d4ea",
+    "os_sun": "#f6c451",
+    "os_far": "#9cc3a0",
+    "os_near": "#6f9f7d",
+    "os_dock": "#b4cdbb",
+    "os_note": "#f4cf6b",
+    "os_grey": "#d6dbe0",
+    "os_cat": "#e39a4c",
 }
 
 
@@ -268,38 +283,72 @@ def make_desk(col, suffix, lod):
     return b.finish(DESK)
 
 
+def curve(a, b, c, d, steps):
+    """Points along a cubic curve, without the last one."""
+    for i in range(steps):
+        t = i / steps
+        yield tuple(
+            (1 - t) ** 3 * p + 3 * (1 - t) ** 2 * t * q + 3 * (1 - t) * t * t * r + t ** 3 * s
+            for p, q, r, s in zip(a, b, c, d)
+        )
+
+
 def make_laptop(col, suffix, lod):
+    """A slim silver laptop. No logo: the look is borrowed, the brand is not."""
     b = Builder("laptop" + suffix, col)
-    navy, light = paint("navy"), paint("navy_light")
+    silver = paint("silver")
     seg = 1 if lod else 3
     w, d, t = 0.36, 0.25, 0.016
-    b.box(LAPTOP + Vector((0, -0.02, t / 2 + 0.002)), (w, d, t), light, 0.005, seg)
-    b.box(LAPTOP + Vector((0, 0.015, t + 0.003)), (w - 0.05, 0.11, 0.003), navy)
-    b.box(LAPTOP + Vector((0, -0.095, t + 0.0025)), (0.11, 0.065, 0.002), navy)
+    b.box(LAPTOP + Vector((0, -0.02, t / 2 + 0.002)), (w, d, t), silver, 0.005, seg)
+    b.box(LAPTOP + Vector((0, 0.015, t + 0.0025)), (w - 0.05, 0.11, 0.002), paint("key_well"))
+    b.box(LAPTOP + Vector((0, -0.095, t + 0.0025)), (0.125, 0.07, 0.0015), paint("trackpad"))
+
+    def key(x, y, width):
+        z = t + 0.0045
+        corners = ((-width / 2, -0.0085), (width / 2, -0.0085), (width / 2, 0.0085), (-width / 2, 0.0085))
+        b.quad([LAPTOP + Vector((x + i, y + j, z)) for i, j in corners], paint("keys"))
+
+    if not lod:
+        pitch = 0.0232
+        for row in range(4):
+            for i in range(13):
+                key((i - 6) * pitch, 0.057 - row * 0.021, 0.0198)
+        for i in (0, 1, 2, 3, 9, 10, 11, 12):
+            key((i - 6) * pitch, 0.057 - 4 * 0.021, 0.0198)
+        key(0, 0.057 - 4 * 0.021, 5 * pitch - 0.0034)
 
     # Lid leans back 15 degrees from vertical, hinged at the rear edge of the base.
     hinge = LAPTOP + Vector((0, d / 2 - 0.022, t + 0.002))
     lid = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(-15), 4, "X")
     h = 0.24
-    b.box((0, 0.005, h / 2), (w, 0.011, h), light, 0.004, seg, lid)
-    front = -0.0025
-    b.box((0, front, h / 2), (w - 0.02, 0.002, h - 0.02), paint("screen", 0.6), matrix=lid)
+    b.box((0, 0.005, h / 2), (w, 0.011, h), silver, 0.004, seg, lid)
+    b.box((0, -0.0025, h / 2), (w - 0.02, 0.002, h - 0.02), paint("glass"), matrix=lid)
 
-    # Simple blocks of color on the screen. No real interface or artwork.
-    line = front - 0.0025
-    rows = [
-        (-0.135, 0.085, "mustard", 0.200),
-        (-0.135, 0.130, "wall", 0.172),
-        (-0.115, 0.095, "cream", 0.149),
-        (-0.115, 0.115, "cream", 0.126),
-        (-0.135, 0.060, "red", 0.103),
-        (-0.115, 0.105, "wall", 0.080),
-        (-0.135, 0.075, "cream", 0.057),
-    ]
-    for left, length, color, z in rows:
-        b.box((left + length / 2, line, z), (length, 0.001, 0.010), paint(color, 0.9), matrix=lid)
-    b.box((0.085, line, 0.128), (0.115, 0.001, 0.135), paint("wall", 0.9), matrix=lid)
-    b.box((0.085, line - 0.0015, 0.118), (0.055, 0.001, 0.055), paint("mustard", 0.9), matrix=lid)
+    # The desktop of src/components/scenes/LaptopScreen.tsx in flat shapes, drawn on a 160 by 100 grid
+    # like its wallpaper.
+    left, right, bottom, top = -0.1655, 0.1655, 0.0145, 0.2255
+
+    def shape(points, layer, color):
+        y = -0.0035 - 0.0008 * layer
+        spots = [(left + u / 160 * (right - left), y, top - v / 100 * (top - bottom)) for u, v in points]
+        b.quad([lid @ Vector(s) for s in spots], paint(color))
+
+    def block(u0, v0, u1, v1, layer, color):
+        shape([(u0, v1), (u1, v1), (u1, v0), (u0, v0)], layer, color)
+
+    n = 3 if lod else 7
+    far = [*curve((0, 66), (24, 50), (44, 52), (68, 64), n), *curve((68, 64), (92, 76), (120, 70), (160, 52), n), (160, 52)]
+    near = [*curve((0, 84), (34, 66), (62, 70), (92, 80), n), *curve((92, 80), (122, 90), (138, 86), (160, 76), n), (160, 76)]
+    sides = 10 if lod else 20
+    turn = 2 * math.pi / sides
+    block(0, 0, 160, 100, 1, "os_sky")
+    shape([(121 + 9 * math.cos(i * turn), 32 - 9 * math.sin(i * turn)) for i in range(sides)], 2, "os_sun")
+    shape([(0, 100), (160, 100), *reversed(far)], 2, "os_far")
+    shape([(0, 100), (160, 100), *reversed(near)], 3, "os_near")
+    block(0, 0, 160, 6, 2, "os_bar")
+    block(53, 83, 107, 97, 4, "os_dock")
+    for i, color in enumerate(("os_bar", "os_note", "os_grey", "os_cat")):
+        block(56 + i * 12.5, 85, 66.5 + i * 12.5, 95, 5, color)
     return b.finish(LAPTOP)
 
 
@@ -657,17 +706,18 @@ def smooth_outline(points, steps):
 
 
 # The acoustic guitar, in its own frame: X across, Z along the neck, the front faces -Y, the origin
-# at the bottom of the body. Real proportions: 0.645 m string length, neck joining at the 14th fret.
-# Everything is drawn full size, then scaled: a 3/4 guitar, so it fits the character's short arms.
-GUITAR_SIZE = 0.85  # SIZE in src/scene/playGuitar.ts
+# at the bottom of the body. The size and shape of an OM (the owner's choice, 2026-12-26): a body 0.381 m
+# wide below, 0.286 m above, 0.241 m at the waist, 0.492 m long and 0.105 m deep, 0.645 m string length,
+# and the neck joining at the 14th fret. No brand name or logo.
+GUITAR_SIZE = 1.0  # SIZE in src/scene/playGuitar.ts
 GUITAR_LEAN = -6  # degrees, back against the stand
-GUITAR_DEPTH = 0.048  # half the body
+GUITAR_DEPTH = 0.050  # half the body
 GUITAR_HOLE = Vector((0.0, 0.352))
 GUITAR_SADDLE, GUITAR_NUT = 0.203, 0.848
 # Right half of the outline, bottom to top: (x, z).
 GUITAR_HALF = [
-    (0.0, 0.0), (0.080, 0.006), (0.145, 0.036), (0.182, 0.095), (0.1865, 0.150), (0.1655, 0.213), (0.1335, 0.262),
-    (0.1200, 0.304), (0.1235, 0.350), (0.1365, 0.400), (0.130, 0.445), (0.096, 0.478), (0.046, 0.489), (0.0, 0.490),
+    (0.0, 0.0), (0.082, 0.006), (0.148, 0.036), (0.185, 0.092), (0.1905, 0.146), (0.1705, 0.208), (0.1375, 0.258),
+    (0.1205, 0.303), (0.1265, 0.350), (0.1425, 0.402), (0.137, 0.446), (0.103, 0.479), (0.050, 0.491), (0.0, 0.492),
 ]
 
 
@@ -732,7 +782,7 @@ def make_guitar_stand(col, suffix, lod):
 def make_guitar(col, suffix, lod):
     """Returns the stand and the guitar apart: the character lifts the guitar off its stand."""
     stand = make_guitar_stand(col, suffix, lod)
-    top = grain("guitar_top", "#dd9a4e", "#c67f38", 95, 2.5, burst="#5a2413")
+    top = grain("guitar_top", "#e6bd80", "#d6a562", 95, 2.5)  # plain spruce, no sunburst
     side_wood = grain("guitar_side", "#7a3d22", "#5b2a17", 45, 3)
     neck_wood = grain("guitar_neck", "#8a5030", "#6f3d24", 60, 3)
     ebony = grain("guitar_ebony", "#3a2a24", "#291d1a", 80, 4)
@@ -853,18 +903,16 @@ def make_guitar(col, suffix, lod):
         disc = [(x + r * math.cos(2 * math.pi * k / n), board - 0.0004, z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
         loft([disc, [(px, board, pz) for px, _, pz in disc]], bone, caps=(True, False))
 
-    # Headstock, leaning back, with a dark face, a small inlay, and three tuners a side.
+    # Headstock, leaning back: plain, with a square top and a dark face, and three tuners a side.
     head = frame @ Matrix.Translation((0, -d - 0.001, GUITAR_NUT)) @ Matrix.Rotation(math.radians(-13), 4, "X")
-    crown = [(0.0215, 0.0), (0.0235, 0.016), (0.0330, 0.036), (0.0350, 0.095), (0.0385, 0.146), (0.0330, 0.158), (0.0140, 0.153)]
-    crown = crown + [(0.0, 0.161)] + [(-x, z) for x, z in crown[::-1]]
+    crown = [(0.0215, 0.0), (0.0305, 0.024), (0.0365, 0.160)]
+    crown = crown + [(-x, z) for x, z in crown[::-1]]
     middle = Vector((0.0, 0.085))
     smaller = [middle + (Vector(p) - middle) * 0.94 for p in crown]
     loft(
         [[(p.x, -0.0010, p.y) for p in smaller], [(x, 0.0008, z) for x, z in crown], [(x, 0.0145, z) for x, z in crown]],
         [ebony, neck_wood], head,
     )
-    gem = [(0.0, 0.128), (0.0045, 0.139), (0.0, 0.150), (-0.0045, 0.139)]
-    loft([[(x, -0.0016, z) for x, z in gem], [(x, -0.0009, z) for x, z in gem]], bone, head, caps=(True, False))
     posts = {}
     for side in (-1, 1):
         for i, z in enumerate((0.046, 0.083, 0.120)):
@@ -876,7 +924,7 @@ def make_guitar(col, suffix, lod):
             g.tube(head @ Vector((side * 0.030, 0.0085, z)), head @ Vector((side * 0.050, 0.0085, z)), 0.0022, 0.0022, steel, 4 if lod else 5)
             key = bmesh.new()
             bmesh.ops.create_uvsphere(key, u_segments=4 if lod else 8, v_segments=3 if lod else 5, radius=1.0)
-            g._add(key, bone, head @ Matrix.Translation((side * 0.0555, 0.0085, z)) @ Matrix.Diagonal((0.0085, 0.0040, 0.0105, 1.0)), smooth=True)
+            g._add(key, steel, head @ Matrix.Translation((side * 0.0555, 0.0085, z)) @ Matrix.Diagonal((0.0085, 0.0040, 0.0105, 1.0)), smooth=True)
 
     # Bridge with a saddle and string pins.
     belly = [(-0.076, 0.186), (-0.040, 0.183), (0.0, 0.172), (0.040, 0.183), (0.076, 0.186), (0.078, 0.200), (0.052, 0.211), (-0.052, 0.211), (-0.078, 0.200)]

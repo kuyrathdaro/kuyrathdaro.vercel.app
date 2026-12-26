@@ -21,11 +21,27 @@ export const moveSeconds = (meters: number) => MathUtils.clamp(0.5 + meters * 0.
 
 export const OVERVIEW: Vec3 = [0, 1.5, 1.55]
 
+/** Narrower than this (width / height) is an upright phone: the view is closer and follows. */
+export const UPRIGHT = 0.9
+
+/**
+ * Upright phone: the room fills the screen, so only part of it fits. The camera slides along with
+ * the character, level and never turning. It stays inside the side walls, and moves in by less
+ * than the character walks away, so it is always 2 m or more from them.
+ */
+export function followSpot({ x, z }: { x: number; z: number }): Vec3 {
+  return [MathUtils.clamp(x, -1.15, 1.15), OVERVIEW[1], 2 + 0.45 * Math.min(0, z)]
+}
+
 export type View = {
   position: Vec3
+  /** On an upright phone, further back, so it all fits in the narrow picture. */
+  upright?: Vec3
   /** Radians. Without them the camera only slides. With them it cuts, behind a short fade. */
   pitch?: number
   yaw?: number
+  /** Always a cut, because something changes behind the fade. */
+  cut?: boolean
 }
 
 export type RoomObject = {
@@ -41,11 +57,12 @@ export type RoomObject = {
   brightness: number
 }
 
-/** The guitar on its stand, out on the floor between the chair and the bed (GUITAR in build_room.py). */
-export const GUITAR_STAND = { x: 0.62, z: -0.6 }
-
-/** Behind the guitar, beside it, and facing the visitor: where it is taken and played. */
-export const GUITAR_SPOT = { x: GUITAR_STAND.x - 0.34, z: GUITAR_STAND.z - 0.24, facing: 0 }
+/** The guitar on its stand, at the wall halfway between the desk and the bed (GUITAR in build_room.py). */
+export const GUITAR_STAND = { x: 0.7, z: -1.48 }
+/** Where it is taken, facing it. A little to the right, so the neck is ahead of the left hand. */
+export const GUITAR_SPOT = { x: GUITAR_STAND.x + 0.06, z: GUITAR_STAND.z + 0.32, facing: Math.PI }
+/** Where it is played, facing the visitor. The scene change puts the character here. */
+export const PLAY_SPOT = { x: GUITAR_STAND.x - 0.06, z: -0.8, facing: 0 }
 
 /** Straight at the bookshelf. */
 const SHELF_VIEW: View = { position: [-0.95, 1.4, SHELF_Z - 0.07], yaw: Math.PI / 2 }
@@ -84,18 +101,17 @@ export const OBJECTS = {
     mesh: 'bookshelf',
     brightness: 1.15,
   },
-  currently: {
-    position: [-1.848, 1.57, SHELF_Z + 0.17],
-    size: [0.24, 0.12, 0.18],
-    view: SHELF_VIEW,
-    mesh: 'currently_stack',
-    brightness: 1.3,
-  },
   guitar: {
-    position: [GUITAR_STAND.x, 0.6, GUITAR_STAND.z],
-    size: [0.36, 0.95, 0.38],
+    position: [GUITAR_STAND.x, 0.64, GUITAR_STAND.z],
+    size: [0.42, 1.08, 0.38],
+    // The floor in front of the stand. The bed is near it, so without this the bed often wins.
+    floor: { x: GUITAR_STAND.x, z: -1.15, width: 0.3, depth: 0.56 },
     // Frames the character playing it.
-    view: { position: [GUITAR_SPOT.x + 0.1, 1.48, GUITAR_SPOT.z + 1.6] },
+    view: {
+      position: [PLAY_SPOT.x + 0.1, 1.48, PLAY_SPOT.z + 1.6],
+      upright: [PLAY_SPOT.x + 0.1, 1.48, PLAY_SPOT.z + 2.2],
+      cut: true,
+    },
     mesh: 'guitar_body',
     brightness: 1.12,
   },
@@ -112,7 +128,8 @@ export const OBJECTS = {
   wardrobe: {
     position: [-1.735, 1.0, WARDROBE_Z],
     size: [0.5, 2.0, 0.84],
-    view: { position: [0.62, 1.45, WARDROBE_Z + 0.3], yaw: Math.PI / 2 },
+    // Far enough back to see the shoes, and a little to the right, because the menu is on the right.
+    view: { position: [1.0, 1.45, WARDROBE_Z + 0.1], upright: [1.85, 1.45, WARDROBE_Z + 0.33], yaw: Math.PI / 2 },
     mesh: 'wardrobe',
     brightness: 1.1,
   },
@@ -123,19 +140,19 @@ export const OBJECT_IDS = Object.keys(OBJECTS) as ObjectId[]
 
 export type ViewName = 'overview' | ObjectId
 
-export function viewOf(name: ViewName): Required<View> {
+export function viewOf(name: ViewName) {
   const object: RoomObject | null = name === 'overview' ? null : OBJECTS[name]
-  return { pitch: CAMERA_PITCH, yaw: 0, position: OVERVIEW, ...object?.view }
+  return { pitch: CAMERA_PITCH, yaw: 0, cut: false, position: OVERVIEW, ...object?.view }
 }
 
-/** Moves that would turn the camera are cuts, hidden by a short fade. */
+/** Moves that would turn the camera, or that hide a change, are cuts behind a short fade. */
 export function isCut(from: ViewName, to: ViewName) {
   const [a, b] = [viewOf(from), viewOf(to)]
-  return a.pitch !== b.pitch || a.yaw !== b.yaw
+  return a.cut || b.cut || a.pitch !== b.pitch || a.yaw !== b.yaw
 }
 
 /** Scenes seen up close, or through the character's own eyes: the character fades out of the way. */
-export const UNSEEN: readonly ViewName[] = ['laptop', 'sketchbook', 'bookshelf', 'currently']
+export const UNSEEN: readonly ViewName[] = ['laptop', 'sketchbook', 'bookshelf']
 
 /** Lying in the bed, head on the pillow: where the feet would stand, and the middle of the body. */
 export const LYING = { x: 1.53, y: 0.54, z: 0.06 }
@@ -180,7 +197,7 @@ export const SEAT = {
 export const CHAIR_SPOT = { x: DESK_X - 0.52, z: -0.84, facing: -Math.PI / 2 }
 
 /** Where the wrists rest at the laptop, each `handGap` to the side of the middle. */
-export const KEYBOARD = { x: DESK_X, y: 0.805, z: -1.225, handGap: 0.08 }
+export const KEYBOARD = { x: DESK_X, y: 0.819, z: -1.225, handGap: 0.08 }
 
 /** Spots the character walks to before an object is used. */
 export type SpotId = 'wardrobe' | 'laptop' | 'guitar'
@@ -195,3 +212,15 @@ export const SHELF = {
   lower: { y: 0.804, startZ: SHELF_Z + 0.258, capacity: 12 },
   upper: { y: 1.164, startZ: SHELF_Z + 0.258, capacity: 12 },
 } as const
+
+/** Touch: a tap on an object walks to the nearest of these, where it is in reach. */
+export const TAP_SPOTS: Record<ObjectId, { x: number; z: number }[]> = {
+  // Either side of the chair.
+  laptop: [CHAIR_SPOT, { x: 0.14, z: -0.84 }],
+  lamp: [{ x: -1.0, z: -0.84 }],
+  sketchbook: [{ x: 0.14, z: -0.84 }],
+  bookshelf: [{ x: -1.4, z: SHELF_Z }],
+  guitar: [GUITAR_SPOT],
+  bed: [{ x: 0.77, z: -0.3 }],
+  wardrobe: [{ x: -1.02, z: WARDROBE_Z }],
+}

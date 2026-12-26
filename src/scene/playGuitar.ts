@@ -4,18 +4,18 @@ import type { Frets, Way } from '../components/scenes/pluck'
 import { GUITAR_STAND } from './views'
 
 /**
- * Picking the guitar up and playing it. Everything is a plain function of one number: 0 is the
- * guitar on its stand, 1 is the playing pose. So putting it back is the same motion backward, and
- * it can turn around at any moment without a jump.
+ * Taking the guitar and playing it. The character walks up to the stand and takes the neck, a short
+ * fade follows, and then they play it facing the visitor. So nobody has to turn round with it.
  *
- * The playing pose was solved against the real meshes: elbows low and close, wrists nearly
- * straight, fingertips on the strings, the thumb behind the neck, and no arm inside the guitar. Positions are in the character's own
- * frame, in meters: x to their left, y up, z ahead. On the guitar, x goes across the strings (low
- * E is at -x), y runs along the neck, and z is the front.
+ * The playing pose was solved against the real meshes: the strumming hand loose over the strings,
+ * the left thumb behind the neck, and no arm inside the guitar.
+ * Positions are in the character's own frame, in meters: x to their left, y up, z ahead. On the
+ * guitar, x goes across the strings (low E is at -x), y runs along the neck, and z is the front.
  */
 
-export const PICK_SECONDS = 2.6
-export const PUT_BACK_SECONDS = 2.4
+/** Reaching for the neck, and letting go again when the visitor changes their mind. */
+export const TAKE_SECONDS = 0.9
+export const LET_GO_SECONDS = 0.7
 
 const deg = MathUtils.degToRad
 const X = new Vector3(1, 0, 0)
@@ -23,66 +23,51 @@ const Z = new Vector3(0, 0, 1)
 /** The mesh is modeled leaning back on its stand. This takes the lean out. */
 const UNLEAN = new Quaternion().setFromAxisAngle(X, deg(6))
 /** GUITAR_SIZE in build_room.py. Points on the guitar below are for a full-size one. */
-const SIZE = 0.85
+const SIZE = 1
 /** The point the guitar is placed by: the middle of its body. */
 const GRIP = new Vector3(0, 0.2, 0).multiplyScalar(SIZE)
 /** On the stand (GUITAR in build_room.py). */
 const REST = new Vector3(GUITAR_STAND.x, 0.095, GUITAR_STAND.z)
 
-/** Lifted off the stand, still upright, on its way to the character. */
-const CARRY = new Vector3(0.16, 0.7, 0.3)
-const PLAY = new Vector3(-0.02, 0.793, 0.151)
-/** The neck to the character's left and 36 degrees up. */
-const PLAY_TURN = new Quaternion().setFromAxisAngle(Z, deg(-54))
+/** Low and to the right, so the strumming hand reaches the sound hole with the elbow hanging down. */
+const PLAY = new Vector3(-0.13, 0.715, 0.16)
+/** The neck to the character's left and 38 degrees up. */
+const PLAY_TURN = new Quaternion().setFromAxisAngle(Z, deg(-52))
 
-const LEAN_IN = deg(22)
+/** Leaning in to the stand. */
+const LEAN_IN = deg(17)
 const LEAN_PLAY = deg(5)
 export const PLAY_LOOK = { turn: deg(14), nod: deg(12) }
 
 /** A hand on the guitar: where the knuckles are, where the fingers point, and what the palm faces. */
 type Grasp = { knuckles: Vector3; fingers: Vector3; palm: Vector3 }
-const FRETS: Grasp = {
-  knuckles: new Vector3(0.073, 0.744, 0.036),
-  fingers: new Vector3(0.191, 0.379, 1.2),
-  palm: new Vector3(-0.64, 0.334, -0.4),
+/** The neck on its stand, taken from the side: the fingers wrap behind it and the thumb goes over the strings. */
+const GRAB: Grasp = {
+  knuckles: new Vector3(-0.0458, 0.7377, 0.0201),
+  fingers: new Vector3(0.1631, 0.2843, -0.9),
+  palm: new Vector3(1, 0.54, -0.3961),
 }
+const FRETS: Grasp = {
+  knuckles: new Vector3(0.0509, 0.7681, 0.064),
+  fingers: new Vector3(-0.2236, 0.3098, 1.2),
+  palm: new Vector3(-0.6393, 0.174, -0.7739),
+}
+/** A loose hand in front of the sound hole, with the fingertips just over the strings. */
 const STRINGS: Grasp = {
-  knuckles: new Vector3(-0.05, 0.276, 0.14),
-  fingers: new Vector3(0.921, 0.657, 0.15),
-  palm: new Vector3(-0.588, -0.412, -1),
+  knuckles: new Vector3(-0.0308, 0.3256, 0.142),
+  fingers: new Vector3(1, 0.039, 0.331),
+  palm: new Vector3(-0.252, -0.0135, -1),
 }
 const FRET_WRIST = 0.085
 const STRUM_WRIST = 0.105
 
 const ease = MathUtils.smootherstep
 
-/** What happens when, each eased from 0 to 1. */
-function stages(p: number) {
-  return {
-    grab: ease(p, 0, 0.26),
-    lift: ease(p, 0.26, 0.6),
-    tilt: ease(p, 0.48, 0.9),
-    raise: ease(p, 0.36, 0.68),
-    strum: ease(p, 0.74, 1),
-  }
-}
-
-/** The character stands behind the guitar, facing the visitor, and stays there: no step and no turn. */
-export function pickUpBody(from: { x: number; z: number; heading: number }) {
-  return { x: from.x, z: from.z, heading: from.heading, phase: 0, stride: 0 }
-}
-
-/** Puts the guitar where it belongs at this moment. Needs the character's body placed first. */
-export function placeGuitar(guitar: Object3D, body: Object3D, p: number) {
-  const { lift, tilt } = stages(p)
+/** Puts the guitar in the playing pose. Needs the character's body placed first. */
+export function placeGuitar(guitar: Object3D, body: Object3D) {
   body.updateWorldMatrix(true, false)
-  const lean = UNLEAN.clone().invert()
-  const onStand = GRIP.clone().applyQuaternion(lean).add(REST)
-  const grip = onStand
-    .lerp(CARRY.clone().applyMatrix4(body.matrixWorld), lift)
-    .lerp(PLAY.clone().applyMatrix4(body.matrixWorld), tilt)
-  const turned = lean.slerp(new Quaternion(), lift).slerp(PLAY_TURN, tilt)
-  guitar.position.copy(grip).sub(GRIP.clone().applyQuaternion(turned))
+  const turned = body.getWorldQuaternion(new Quaternion()).multiply(PLAY_TURN)
+  guitar.position.copy(PLAY).applyMatrix4(body.matrixWorld).sub(GRIP.clone().applyQuaternion(turned))
   guitar.quaternion.copy(turned).multiply(UNLEAN)
   guitar.updateWorldMatrix(true, false)
 }
@@ -93,13 +78,8 @@ export function restGuitar(guitar: Object3D) {
   guitar.quaternion.identity()
 }
 
-export const liftOf = (p: number) => stages(p).lift
-
-/** How far the back leans over the guitar, in radians. */
-export function leanOf(p: number) {
-  const { grab, lift, tilt } = stages(p)
-  return LEAN_IN * grab * (1 - lift) + LEAN_PLAY * tilt
-}
+/** How far the back leans, in radians: to the stand while taking the guitar, and over it while playing. */
+export const leanOf = (take: number, playing: boolean) => (playing ? LEAN_PLAY : LEAN_IN * ease(take, 0, 1))
 
 /** The turn that brings one way of holding a hand (fingers, palm) to another. */
 export function handTurn(side: 1 | -1, { fingers, palm }: Pick<Grasp, 'fingers' | 'palm'>) {
@@ -164,37 +144,30 @@ function holdGuitar(arm: Arm, guitar: Object3D, body: Object3D, hold: Hold, elbo
   gripWith(arm, { wrist, turn: frame.multiply(hold.turn), curl: hold.curl, elbow: elbowAim }, amount)
 }
 
-/** A point in the character's frame, as seen from the guitar (without the lean of the mesh). */
-function onGuitar(point: Vector3, guitar: Object3D, body: Object3D) {
-  const frame = guitar.getWorldQuaternion(new Quaternion()).multiply(UNLEAN.clone().invert())
-  return point.clone().applyMatrix4(body.matrixWorld).sub(placeOf(guitar)).applyQuaternion(frame.invert())
-}
-
 /** The hand does not shrink with the guitar, so its length is in real meters. */
 const wristOf = ({ knuckles, fingers }: Grasp, length: number) =>
   knuckles.clone().multiplyScalar(SIZE).addScaledVector(fingers.clone().normalize(), -length)
 
-const FRETS_CURL: Curl = { knuckles: 0, middle: 63, index: 47, thumb: 37 }
-const STRINGS_CURL: Curl = { knuckles: 21.6, middle: 1, index: 21.6, thumb: 15 }
-/** Both elbows hang low and close to the body, the way a player holds them. */
+const GRAB_CURL: Curl = { knuckles: 5, middle: 50, index: 5, thumb: 45 }
+const FRETS_CURL: Curl = { knuckles: -5, middle: 65, index: -5, thumb: 45 }
+const STRINGS_CURL: Curl = { knuckles: 37, middle: 20, index: 36, thumb: 30 }
+/** The left elbow hangs low and close to the body. The right one is out to the side and low, so the forearm lies over the edge. */
 const LEFT_ELBOW = new Vector3(0.306, -0.829, -0.318)
-const RIGHT_ELBOW = new Vector3(-1.2, -0.6, 1)
-/**
- * The right arm lifts out of the way first, the guitar settles under it, and then the hand comes
- * down on the strings. This is where the raised wrist waits, in the character's own frame.
- */
-const RAISED = new Vector3(-0.3, 1.03, 0.3)
+const RIGHT_ELBOW = new Vector3(-1, -0.45, 1)
 
-/** Both arms: the left takes the neck and keeps it, the right comes over the strings. */
-export function holdWithArms(arms: Arm[], guitar: Object3D, body: Object3D, p: number, right: StrumHand, left: FretHand) {
-  const { grab, tilt, raise, strum } = stages(p)
+/** The left hand goes to the neck of the guitar on its stand. `take` runs from 0 (arms down) to 1 (held). */
+export function takeNeck(arms: Arm[], guitar: Object3D, body: Object3D, take: number) {
+  const hold = { wrist: wristOf(GRAB, FRET_WRIST), turn: handTurn(1, GRAB), curl: GRAB_CURL }
+  for (const arm of arms) if (arm.side > 0) holdGuitar(arm, guitar, body, hold, LEFT_ELBOW, ease(take, 0, 1))
+}
+
+/** Both arms while playing: the left hand on the frets, the right over the strings. */
+export function holdWithArms(arms: Arm[], guitar: Object3D, body: Object3D, right: StrumHand, left: FretHand) {
   for (const arm of arms) {
     if (arm.side > 0) {
-      // From behind the guitar the hand takes the neck the way it plays, so it never changes its grip.
       const wrist = wristOf(FRETS, FRET_WRIST)
-      wrist.x += left.across * SIZE * tilt
-      wrist.y += left.along * SIZE * tilt
-      const turn = handTurn(1, FRETS)
+      wrist.x += left.across * SIZE
+      wrist.y += left.along * SIZE
       const open = 1 - left.loose * 0.35
       const curl: Curl = {
         knuckles: FRETS_CURL.knuckles * open,
@@ -202,14 +175,15 @@ export function holdWithArms(arms: Arm[], guitar: Object3D, body: Object3D, p: n
         index: FRETS_CURL.index * open,
         thumb: FRETS_CURL.thumb,
       }
-      holdGuitar(arm, guitar, body, { wrist, turn, curl }, LEFT_ELBOW, grab)
+      holdGuitar(arm, guitar, body, { wrist, turn: handTurn(1, FRETS), curl }, LEFT_ELBOW, 1)
     } else {
       const wrist = wristOf(STRINGS, STRUM_WRIST)
       wrist.x += right.across
-      // The far strings are nearer the edge the sleeve lies on, so the hand lifts a little there.
-      wrist.z += Math.max(0, right.across) * 0.6
-      if (strum < 1) wrist.lerp(onGuitar(RAISED, guitar, body), 1 - strum)
-      holdGuitar(arm, guitar, body, { wrist, turn: handTurn(-1, STRINGS), curl: STRINGS_CURL }, RIGHT_ELBOW, raise)
+      // A strum is a small arc: the fingers are nearest the strings in the middle and swing out at both ends.
+      const fingers = STRINGS.fingers.clone()
+      fingers.z += STRUM_SWING * (right.across / STRUM_REACH) ** 2
+      const turn = handTurn(-1, { fingers, palm: STRINGS.palm })
+      holdGuitar(arm, guitar, body, { wrist, turn, curl: STRINGS_CURL }, RIGHT_ELBOW, 1)
     }
   }
 }
@@ -266,6 +240,8 @@ export class FretHand {
 
 /** How far the hand goes past the middle of the strings, each way. */
 const STRUM_REACH = 0.04
+/** How far the fingers swing out at the ends of a strum (0.12 is about 7 degrees). */
+const STRUM_SWING = 0.12
 const STRUM_SECONDS = 0.36
 
 /** The right hand going across the strings, down or up, and back to the middle. */

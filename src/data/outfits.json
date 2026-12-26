@@ -1,5 +1,5 @@
 [
-  { "id": "work", "name": "Work", "note": "Placeholder note. The black suit and leather shoes, for days with meetings." },
-  { "id": "hoodie", "name": "Hoodie", "note": "Placeholder note. The white zip hoodie, for slow days and rainy afternoons." },
-  { "id": "casual", "name": "Casual", "note": "Placeholder note. A white tee, jeans, and tan sneakers, for going out." }
+  { "id": "work", "image": "/outfits/work.webp", "name": "Work", "note": "Placeholder note. The black suit and leather shoes, for days with meetings." },
+  { "id": "hoodie", "image": "/outfits/hoodie.webp", "name": "Hoodie", "note": "Placeholder note. The white zip hoodie, for slow days and rainy afternoons." },
+  { "id": "casual", "image": "/outfits/casual.webp", "name": "Casual", "note": "Placeholder note. A white tee, jeans, and tan sneakers, for going out." }
 ]

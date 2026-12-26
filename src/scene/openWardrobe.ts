@@ -37,12 +37,12 @@ export const BAR = { out: 0.058, y: 1.02, along: 0.325 }
  * fingers point `inward` (radians) from straight ahead.
  */
 export const HANDLE_GRIP = {
-  along: 0.115,
-  off: 0.024,
-  inward: 0,
+  along: 0.094,
+  off: 0.048,
+  inward: 0.34,
   /** How much of the door's turn the hands follow. */
-  follow: 0.75,
-  curl: { knuckles: 55, middle: 80, index: 45, thumb: 12 } satisfies Curl as Curl,
+  follow: 0.88,
+  curl: { knuckles: 16, middle: 27, index: 16, thumb: 28 } satisfies Curl as Curl,
 }
 
 function stages(p: number) {

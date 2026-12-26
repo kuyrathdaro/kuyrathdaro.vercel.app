@@ -3,7 +3,7 @@ import { Loader } from './components/Loader'
 import { Panel } from './components/Panel'
 import { SceneBoundary } from './components/SceneBoundary'
 import { GuitarStrings } from './components/scenes/GuitarStrings'
-import { LaptopScreen, type LaptopTab } from './components/scenes/LaptopScreen'
+import { LaptopScreen } from './components/scenes/LaptopScreen'
 import { Notebook } from './components/scenes/Notebook'
 import { ObjectScene } from './components/scenes/ObjectScene'
 import { ShelfWall } from './components/scenes/ShelfWall'
@@ -21,7 +21,8 @@ const Scene = lazy(() => import('./scene/Scene'))
 /** A touch screen: tap to walk and a Use button, in place of the keys. */
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
-const SECTIONS = site.sections as {
+/** The lamp has no page: it is only a switch. */
+const SECTIONS = site.sections.filter(({ title }) => title) as {
   id: ObjectId
   title: string
   summary: string
@@ -38,7 +39,6 @@ export default function App() {
   const [openId, setOpenId] = useState<ObjectId | null>(null)
   /** The object whose own scene is on screen, once the camera is there. */
   const [sceneId, setSceneId] = useState<ObjectId | null>(null)
-  const [laptopTab, setLaptopTab] = useState<LaptopTab>('experiments')
   // The outfit shown while browsing the wardrobe. It is kept only when the visitor wears it.
   const [trying, setTrying] = useState<string | null>(null)
   // The controls hint is shown until the first move.
@@ -59,7 +59,6 @@ export default function App() {
         setNight(!night)
         return
       }
-      if (id === 'laptop') setLaptopTab('experiments')
       setTrying(null)
       setOpenId(openId === id ? null : id)
     },
@@ -147,7 +146,7 @@ export default function App() {
           )}
           {inScene === 'laptop' && (
             <ObjectScene id="laptop" label="Laptop" onExit={goBack}>
-              <LaptopScreen tab={laptopTab} onTab={setLaptopTab} />
+              <LaptopScreen onExit={goBack} />
             </ObjectScene>
           )}
           {inScene === 'sketchbook' && (
@@ -155,9 +154,9 @@ export default function App() {
               <Notebook />
             </ObjectScene>
           )}
-          {(inScene === 'bookshelf' || inScene === 'currently') && (
+          {inScene === 'bookshelf' && (
             <ObjectScene id="bookshelf" label="Bookshelf" onExit={goBack}>
-              <ShelfWall />
+              <ShelfWall instant={instant} />
             </ObjectScene>
           )}
           {inScene === 'guitar' && (
@@ -227,9 +226,7 @@ export default function App() {
                   data-section={id}
                   onClick={() => {
                     returnFocusTo.current = id
-                    // About lives on the laptop, because the lamp itself is only a switch.
-                    setLaptopTab(id === 'lamp' ? 'about' : 'experiments')
-                    setOpenId(showScene && id === 'lamp' ? 'laptop' : id)
+                    setOpenId(id)
                   }}
                 >
                   <strong>{title}</strong>
