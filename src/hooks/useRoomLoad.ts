@@ -14,6 +14,8 @@ export type RoomStatus = 'loading' | 'ready' | 'failed' | 'unsupported'
 export type FirstViewModels = { room: string; character: string }
 
 const TIMEOUT_MS = 15_000
+/** A download that took longer than this leaves no time for extra work before the timeout. */
+const SLOW_DOWNLOAD_MS = 6000
 /** Rough share of the first download: scene code, room, character. */
 const WEIGHTS = [0.4, 0.15, 0.45]
 /** The last few percent are for decoding and drawing the first frame. */
@@ -44,12 +46,15 @@ export function useRoomLoad() {
   )
   const [progress, setProgress] = useState(0)
   const [models, setModels] = useState<FirstViewModels | null>(null)
+  /** The big cards are drawn once under the loading screen (WarmCards), or there is no time for it. */
+  const [cardsReady, setCardsReady] = useState(false)
   const tabVisible = useTabVisible()
   const loading = status === 'loading'
 
   useEffect(() => {
     if (!loading) return
     const controller = new AbortController()
+    const start = performance.now()
     const shares = WEIGHTS.map(() => 0)
     const report = (index: number) => (share: number) => {
       if (controller.signal.aborted) return
@@ -66,6 +71,7 @@ export function useRoomLoad() {
     ])
       .then(([room, character]) => {
         if (controller.signal.aborted) return
+        if (performance.now() - start > SLOW_DOWNLOAD_MS) setCardsReady(true)
         setModels({ room: URL.createObjectURL(room), character: URL.createObjectURL(character) })
       })
       .catch((error: unknown) => {
@@ -95,6 +101,7 @@ export function useRoomLoad() {
     setProgress(1)
     setStatus('ready')
   }, [])
+  const markCardsReady = useCallback(() => setCardsReady(true), [])
   const fail = useCallback(() => setStatus('failed'), [])
   const retry = useCallback(() => {
     setModels(null)
@@ -102,5 +109,5 @@ export function useRoomLoad() {
     setStatus('loading')
   }, [])
 
-  return { status, progress, models, lowPower, markReady, fail, retry }
+  return { status, progress, models, cardsReady, lowPower, markReady, markCardsReady, fail, retry }
 }

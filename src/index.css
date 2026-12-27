@@ -672,6 +672,14 @@ a {
   animation: none;
 }
 
+/* The big cards, drawn once under the loading screen (WarmCards.tsx). Nothing in here gets above it. */
+.warm-cards {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: clip;
+}
+
 .exit {
   position: absolute;
   top: 0.75rem;

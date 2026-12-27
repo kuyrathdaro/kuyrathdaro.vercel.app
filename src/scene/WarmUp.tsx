@@ -10,6 +10,8 @@ import { characterMaterials, setOpacity } from './useOutfitFade'
 
 type Props = {
   models: FirstViewModels
+  /** The big cards are drawn too (WarmCards). The loading screen waits for both. */
+  cardsReady: boolean
   /** Everything is ready and has been drawn once: the loading screen can go. */
   onDrawn: () => void
 }
@@ -60,20 +62,22 @@ function* prepare(state: RootState, room: Object3D, character: Object3D) {
 }
 
 /** Sits beside the first-view models, so it starts once they are all being drawn. */
-export function WarmUp({ models, onDrawn }: Props) {
+export function WarmUp({ models, cardsReady, onDrawn }: Props) {
   const room = useGLTF(models.room, DRACO_PATH).scene
   const character = useGLTF(models.character, DRACO_PATH).scene
   const work = useRef<Generator | null>(null)
-  const done = useRef(false)
+  const prepared = useRef(false)
+  const announced = useRef(false)
 
   useFrame((state) => {
-    if (done.current) return
+    if (announced.current) return
     work.current ??= prepare(state, room, character)
     const end = performance.now() + FRAME_MS
-    do done.current = Boolean(work.current.next().done)
-    while (!done.current && performance.now() < end)
-    if (done.current) onDrawn()
-    else state.invalidate()
+    while (!prepared.current && performance.now() < end) prepared.current = Boolean(work.current.next().done)
+    if (prepared.current && cardsReady) {
+      announced.current = true
+      onDrawn()
+    } else state.invalidate()
   })
   return null
 }

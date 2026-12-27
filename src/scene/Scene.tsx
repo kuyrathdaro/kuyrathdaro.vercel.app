@@ -28,6 +28,8 @@ type Props = {
   lowPower: boolean
   /** Touch screen: tap the floor to walk, and a Use button in place of the E key. */
   touch: boolean
+  /** The big cards are drawn once under the loading screen, so the room can be shown. */
+  cardsReady: boolean
   onReady: () => void
   /** The character uses an object (E or Use next to it). */
   onUse: (id: ObjectId) => void
@@ -86,6 +88,7 @@ export default function Scene({
   outfit,
   lowPower,
   touch,
+  cardsReady,
   onReady,
   onUse,
   onWalk,
@@ -361,7 +364,7 @@ export default function Scene({
             <boxGeometry args={[4, 2.8, 3.54]} />
             <meshBasicMaterial side={BackSide} />
           </mesh>
-          <WarmUp models={models} onDrawn={handleReady} />
+          <WarmUp models={models} cardsReady={cardsReady} onDrawn={handleReady} />
         </Suspense>
       </Canvas>
       <canvas ref={cover} className="dissolve" aria-hidden="true" />

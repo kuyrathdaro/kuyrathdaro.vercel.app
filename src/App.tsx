@@ -8,6 +8,7 @@ import { Notebook } from './components/scenes/Notebook'
 import { ObjectScene } from './components/scenes/ObjectScene'
 import { ShelfWall } from './components/scenes/ShelfWall'
 import { SectionContent } from './components/SectionContent'
+import { WarmCards } from './components/WarmCards'
 import { WardrobeMenu } from './components/WardrobeMenu'
 import site from './data/site.json'
 import { useComfort } from './hooks/useComfort'
@@ -32,7 +33,7 @@ export default function App() {
   const { still, setStill, instant } = useComfort()
   const { night, setNight } = useDayNight()
   const { outfit, setOutfit } = useOutfit()
-  const { status, progress, models, lowPower, markReady, fail, retry } = useRoomLoad()
+  const { status, progress, models, cardsReady, lowPower, markReady, markCardsReady, fail, retry } = useRoomLoad()
   const showScene = status === 'loading' || status === 'ready'
   const [held, setHeld] = useState(false)
   /** What the character uses, or the section open on the plain page. */
@@ -111,6 +112,7 @@ export default function App() {
                   outfit={trying ?? outfit}
                   lowPower={lowPower}
                   touch={TOUCH}
+                  cardsReady={cardsReady}
                   onReady={markReady}
                   onUse={onSelect}
                   onWalk={onWalk}
@@ -119,6 +121,7 @@ export default function App() {
               </Suspense>
             </SceneBoundary>
           )}
+          {status === 'loading' && models && !cardsReady && <WarmCards onDone={markCardsReady} />}
           {showScene ? (
             <Loader
               progress={progress}
