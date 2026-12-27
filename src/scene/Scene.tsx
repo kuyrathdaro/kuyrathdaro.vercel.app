@@ -1,4 +1,4 @@
-import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber'
+import { Canvas, type ThreeEvent } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BackSide, Box3, Vector3, type Ray } from 'three'
 import site from '../data/site.json'
@@ -13,6 +13,7 @@ import { useDissolve } from './useDissolve'
 import { useOnScreen } from './useOnScreen'
 import { CAMERA_FOV, CAMERA_PITCH, CHAIR_SPOT, CHARACTER, DRESSING_SPOT, GUITAR_SPOT, isCut, OBJECT_IDS, OBJECTS, OVERVIEW, PLAY_SPOT, SEAT, TAP_SPOTS, UNSEEN, WARDROBE_SPOT, type ObjectId, type RoomObject, type SpotId, type ViewName } from './views'
 import { Walker, type Direction } from './walker'
+import { WarmUp } from './WarmUp'
 
 type Props = {
   models: FirstViewModels
@@ -74,17 +75,6 @@ function objectAt(ray: Ray): ObjectId | null {
 function typing(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-}
-
-/** Sits beside the first-view models, so its first frame means they are all being drawn. */
-function FirstFrame({ onDrawn }: { onDrawn: () => void }) {
-  const announced = useRef(false)
-  useFrame(() => {
-    if (announced.current) return
-    announced.current = true
-    onDrawn()
-  })
-  return null
 }
 
 export default function Scene({
@@ -371,7 +361,7 @@ export default function Scene({
             <boxGeometry args={[4, 2.8, 3.54]} />
             <meshBasicMaterial side={BackSide} />
           </mesh>
-          <FirstFrame onDrawn={handleReady} />
+          <WarmUp models={models} onDrawn={handleReady} />
         </Suspense>
       </Canvas>
       <canvas ref={cover} className="dissolve" aria-hidden="true" />

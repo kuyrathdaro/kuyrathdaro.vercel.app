@@ -63,6 +63,48 @@ function makeString(audio: AudioContext, frequency: number) {
   return buffer
 }
 
+/** Opens the sound output, once. It is slow the first time, and makes no sound by itself. */
+function openSound() {
+  if (context) return context
+  context = new AudioContext()
+  output = context.createDynamicsCompressor()
+  output.connect(context.destination)
+  return context
+}
+
+function soundOf(audio: AudioContext, string: number, fret: number) {
+  const frequency = TUNING[string] * 2 ** (fret / 12)
+  let buffer = sounds.get(frequency)
+  if (!buffer) {
+    buffer = makeString(audio, frequency)
+    sounds.set(frequency, buffer)
+  }
+  return { frequency, buffer }
+}
+
+/**
+ * Gets the guitar ready during the loading screen, in small pieces, so the first chord does not
+ * freeze the picture. The sound output stays paused until `playChord`.
+ */
+export function* prepareGuitar(chords: Frets[]) {
+  let audio: AudioContext
+  try {
+    audio = openSound()
+    audio.suspend().catch(() => {})
+  } catch {
+    // No sound here. The room still opens.
+    return
+  }
+  yield
+  for (const frets of chords) {
+    for (const [string, fret] of frets.entries()) {
+      if (fret === null) continue
+      soundOf(audio, string, fret)
+      yield
+    }
+  }
+}
+
 /** What the 3D character's hands follow. */
 type Listener = {
   onStrum: (way: Way) => void
@@ -103,12 +145,7 @@ function sound(string: number, delay: number, loudness: number) {
   const fret = held[string]
   if (fret === null) return
   if (!context || !output) return
-  const frequency = TUNING[string] * 2 ** (fret / 12)
-  let buffer = sounds.get(frequency)
-  if (!buffer) {
-    buffer = makeString(context, frequency)
-    sounds.set(frequency, buffer)
-  }
+  const { frequency, buffer } = soundOf(context, string, fret)
   const start = context.currentTime + delay
   damp(ringing[string], start, DAMP_SECONDS)
   const source = context.createBufferSource()
@@ -152,12 +189,7 @@ export const isStrumming = () => strumming
  */
 export function playChord(frets: Frets) {
   cancel()
-  if (!context) {
-    context = new AudioContext()
-    output = context.createDynamicsCompressor()
-    output.connect(context.destination)
-  }
-  void context.resume()
+  void openSound().resume()
   holdChord(frets)
   changed = true
   strumming = true
